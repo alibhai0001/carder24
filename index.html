@@ -516,16 +516,69 @@
       position: fixed;
       top: 0;
       left: 0;
-      width: 82px;
-      height: 118px;
-      border-radius: 10px;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 9px;
       background: #ffffff;
-      padding: 5px;
+      padding: 4px;
       display: flex;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
       pointer-events: none;
       z-index: 999;
       will-change: transform, opacity;
+    }
+
+    /* Compulsory Rotate Overlay (hidden unless mobile/narrow portrait) */
+    .rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 45%, #124f30 0%, #0b3821 62%, #062113 100%);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 18px;
+    }
+
+    .rotate-phone-icon {
+      width: 64px;
+      height: 108px;
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.25);
+      box-shadow: 0 0 28px rgba(245, 196, 81, 0.25);
+      animation: rotateHint 2.1s ease-in-out infinite;
+    }
+
+    .rotate-phone-icon::after {
+      content: '♠ ♥';
+      font-size: 0.95rem;
+      color: var(--gold);
+      letter-spacing: 2px;
+    }
+
+    @keyframes rotateHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .rotate-overlay h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.5rem;
+      color: var(--text-main);
+    }
+
+    .rotate-overlay p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      max-width: 280px;
     }
 
     @media (max-height: 820px) {
@@ -534,12 +587,8 @@
         --card-h: 92px;
         --fan-step: 15px;
       }
-      .fan-corner {
-        font-size: 0.78rem;
-      }
-      .fan-corner .suit {
-        font-size: 0.75rem;
-      }
+      .fan-corner { font-size: 0.78rem; }
+      .fan-corner .suit { font-size: 0.75rem; }
     }
 
     @media (max-height: 680px) {
@@ -548,81 +597,88 @@
         --card-h: 80px;
         --fan-step: 13px;
       }
-      .hud-bar {
-        padding: 6px 14px 2px;
-      }
-      .fan-corner {
-        font-size: 0.72rem;
-      }
-      .fan-corner .suit {
-        font-size: 0.68rem;
-      }
+      .hud-bar { padding: 6px 14px 2px; }
+      .fan-corner { font-size: 0.72rem; }
+      .fan-corner .suit { font-size: 0.68rem; }
     }
 
-    @media (max-width: 860px) {
-      body {
-        height: auto;
-        overflow-y: auto;
+    /* Phone / Small Tablet Landscape: keep exact PC 4-way compass card table */
+    @media (max-height: 540px) and (orientation: landscape) {
+      :root {
+        --card-w: 48px;
+        --card-h: 68px;
+        --fan-step: 11px;
       }
+      .hud-bar {
+        padding: 4px 12px 2px;
+        gap: 6px;
+      }
+      .hud-title { font-size: 1rem; }
+      .hud-prompt { font-size: 0.76rem; padding: 3px 10px; }
+      .r-dot { width: 18px; height: 18px; font-size: 0.66rem; }
+      .btn { padding: 5px 10px; font-size: 0.76rem; }
       .table-stage {
-        grid-template-columns: 1fr 1fr;
-        grid-template-rows: auto auto auto;
-        grid-template-areas:
-          "center center"
-          "north  east"
-          "south  west";
-        gap: 16px;
-        padding-bottom: 24px;
+        grid-template-columns: minmax(115px, 24%) 1fr minmax(115px, 24%);
+        grid-template-rows: minmax(70px, 24%) 1fr minmax(70px, 24%);
+        padding: 2px 10px 6px;
+        gap: 4px;
       }
       .table-stage.final-mode {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
-        grid-template-areas:
-          "center"
-          "south";
+        grid-template-columns: auto auto;
+        grid-template-rows: 1fr;
+        grid-template-areas: "center south";
+        align-content: center;
+        justify-content: center;
+        gap: 28px;
       }
-      .seat-section {
-        min-height: 140px;
+      .center-deck {
+        width: 56px;
+        height: 80px;
       }
-      .seat-north .fan-pivot,
-      .seat-east  .fan-pivot,
-      .seat-south .fan-pivot,
-      .seat-west  .fan-pivot {
-        transform: rotate(0deg);
-      }
-      .seat-north .seat-pick-btn,
-      .seat-east  .seat-pick-btn,
-      .seat-south .seat-pick-btn,
-      .seat-west  .seat-pick-btn {
-        top: auto;
-        right: auto;
-        left: auto;
-        bottom: -6px;
-      }
-      .final-pile-spot {
-        grid-column: 1 / -1;
-        grid-row: 2;
-      }
+      .deck-count-pill { font-size: 0.68rem; padding: 1px 8px; }
+      .fan-corner { font-size: 0.64rem; }
+      .fan-corner .suit { font-size: 0.6rem; }
+      .seat-pick-btn { padding: 3px 9px; font-size: 0.68rem; }
+      .final-stack { width: 84px; height: 118px; }
+      .final-found-label { font-size: 1rem; }
     }
 
-    @media (max-width: 640px) {
-      .table-stage {
-        grid-template-columns: 1fr;
-        grid-template-areas:
-          "center"
-          "north"
-          "east"
-          "south"
-          "west";
+    @media (max-height: 400px) and (orientation: landscape) {
+      :root {
+        --card-w: 42px;
+        --card-h: 60px;
+        --fan-step: 9.5px;
       }
-      .final-pile-spot {
-        grid-column: 1;
-        grid-row: 2;
+      .center-deck {
+        width: 48px;
+        height: 68px;
+      }
+      .fan-corner { font-size: 0.58rem; }
+      .fan-corner .suit { font-size: 0.55rem; }
+      .final-stack { width: 74px; height: 104px; }
+    }
+
+    /* Compulsory Portrait Lock for Phones / Narrow Screens */
+    @media (max-width: 900px) and (orientation: portrait) {
+      .rotate-overlay {
+        display: flex;
+      }
+      .hud-bar,
+      .table-stage {
+        display: none !important;
       }
     }
   </style>
 </head>
 <body>
+  <!-- Compulsory Rotate Prompt for Portrait Phones -->
+  <div class="rotate-overlay" id="rotate-overlay" role="alert">
+    <div class="rotate-phone-icon" aria-hidden="true"></div>
+    <h2>Rotate Your Phone</h2>
+    <p>Please turn your phone sideways to Landscape mode for the card table.</p>
+    <button id="btn-rotate-lock" class="btn btn-gold" type="button">↻ Rotate to Landscape</button>
+  </div>
+
   <header class="hud-bar">
     <div class="hud-left">
       <h1 class="hud-title">You Think, We Find</h1>
@@ -864,10 +920,12 @@
         `;
         document.body.appendChild(flyer);
 
-        const startX = deckRect.left + deckRect.width / 2 - 41;
-        const startY = deckRect.top + deckRect.height / 2 - 59;
-        const endX = destRect.left + destRect.width / 2 - 41;
-        const endY = destRect.top + destRect.height / 2 - 59;
+        const halfW = flyer.offsetWidth / 2 || 37;
+        const halfH = flyer.offsetHeight / 2 || 53;
+        const startX = deckRect.left + deckRect.width / 2 - halfW;
+        const startY = deckRect.top + deckRect.height / 2 - halfH;
+        const endX = destRect.left + destRect.width / 2 - halfW;
+        const endY = destRect.top + destRect.height / 2 - halfH;
 
         const anim = flyer.animate(
           [
@@ -937,8 +995,7 @@
         });
         renderPhaseChrome();
 
-        const isCompact = window.innerWidth <= 860;
-        const seatAngles = isCompact ? [0, 0, 0, 0] : [180, -90, 0, 90];
+        const seatAngles = [180, -90, 0, 90];
         const stepDelay = state.fast ? 20 : 62;
         const flyDuration = state.fast ? 130 : 240;
 
@@ -1117,6 +1174,22 @@
 
       el.btnReset.addEventListener('click', resetGame);
       el.btnPlayAgain.addEventListener('click', resetGame);
+
+      const btnRotateLock = document.getElementById('btn-rotate-lock');
+      if (btnRotateLock) {
+        btnRotateLock.addEventListener('click', async () => {
+          try {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape');
+            }
+          } catch (_) {
+            // Browser requires manual device rotation (e.g., iOS Safari)
+          }
+        });
+      }
 
       renderPhaseChrome();
     })();
