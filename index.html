@@ -664,9 +664,220 @@
         display: flex;
       }
       .hud-bar,
-      .table-stage {
+      .table-stage,
+      .wallet-modal {
         display: none !important;
       }
+    }
+
+    /* Shuffle Riffle Animation on New Game */
+    .center-deck.shuffling .deck-l3 {
+      animation: riffleLeft 0.36s ease-in-out 2;
+    }
+    .center-deck.shuffling .deck-l2 {
+      animation: riffleRight 0.36s ease-in-out 2;
+    }
+    .center-deck.shuffling .deck-top {
+      animation: riffleTop 0.36s ease-in-out 2;
+    }
+
+    @keyframes riffleLeft {
+      0%, 100% { transform: translate(-4px, 5px); }
+      50% { transform: translate(-22px, 2px) rotate(-8deg); }
+    }
+    @keyframes riffleRight {
+      0%, 100% { transform: translate(-2px, 2.5px); }
+      50% { transform: translate(18px, -2px) rotate(7deg); }
+    }
+    @keyframes riffleTop {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-4px, -6px) rotate(-3deg); }
+    }
+
+    /* Challenge & Wallet HUD Pills */
+    .prize-pill {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.22), rgba(245, 196, 81, 0.08));
+      border: 1px solid rgba(245, 196, 81, 0.5);
+      color: var(--gold);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .wallet-btn {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .wallet-btn:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.28);
+      color: #ffffff;
+    }
+
+    .btn-subtle {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.78rem;
+      padding: 7px 11px;
+    }
+
+    .btn-subtle:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text-main);
+    }
+
+    /* Wallet & Withdraw Modal */
+    .wallet-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+    }
+
+    .wallet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .wallet-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #0e3d25 0%, #072415 100%);
+      border: 1.5px solid rgba(245, 196, 81, 0.42);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wallet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .wallet-head h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.25rem;
+      color: var(--gold);
+    }
+
+    .balance-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(245, 196, 81, 0.28);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .balance-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .balance-amount {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+
+    .prize-tag {
+      text-align: right;
+      font-size: 0.78rem;
+      color: var(--gold);
+      font-weight: 600;
+      max-width: 170px;
+    }
+
+    .withdraw-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.34);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .field-group input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.2);
+    }
+
+    .withdraw-msg {
+      font-size: 0.8rem;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(245, 196, 81, 0.14);
+      border: 1px solid rgba(245, 196, 81, 0.36);
+      color: #fde68a;
+    }
+
+    .withdraw-msg.error {
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+
+    .withdraw-msg.success {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .withdraw-history {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-height: 540px) and (orientation: landscape) {
+      .prize-pill { padding: 4px 8px; font-size: 0.7rem; }
+      .wallet-card { padding: 12px 16px; gap: 10px; }
     }
   </style>
 </head>
@@ -686,6 +897,8 @@
     </div>
 
     <div class="hud-right">
+      <button id="btn-prize" class="prize-pill" type="button">🏆 Win ₹5,000</button>
+      <button id="btn-wallet" class="btn wallet-btn" type="button">💼 ₹0</button>
       <div class="round-pills" aria-label="Round">
         <span class="r-dot" data-round="1">1</span>
         <span class="r-dot" data-round="2">2</span>
@@ -746,9 +959,48 @@
       <div class="final-result-row hidden" id="final-result-row">
         <span class="final-found-label" id="final-found-label"></span>
         <button id="btn-play-again" class="btn btn-gold" type="button">Play Again</button>
+        <button id="btn-not-mine" class="btn btn-subtle" type="button">Not mine?</button>
       </div>
     </section>
   </main>
+
+  <!-- Wallet & Withdraw Modal -->
+  <div class="wallet-modal hidden" id="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-title">
+    <div class="wallet-backdrop" id="wallet-backdrop"></div>
+    <div class="wallet-card">
+      <div class="wallet-head">
+        <h2 id="wallet-title">🏆 ₹5,000 Challenge Wallet</h2>
+        <button id="btn-close-wallet" class="btn btn-ghost" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="balance-box">
+        <div>
+          <div class="balance-label">Wallet Balance</div>
+          <div class="balance-amount" id="wallet-balance">₹0</div>
+        </div>
+        <div class="prize-tag">Defeat our card reader to win ₹5,000!</div>
+      </div>
+
+      <form class="withdraw-form" id="withdraw-form" novalidate>
+        <div class="field-group">
+          <label for="acc-holder">Account Holder Name</label>
+          <input id="acc-holder" name="holder" type="text" placeholder="e.g. Rahul Sharma" autocomplete="name" required />
+        </div>
+        <div class="field-group">
+          <label for="acc-number">Account Number</label>
+          <input id="acc-number" name="account" type="text" inputmode="numeric" placeholder="9 to 18 digit account number" maxlength="18" required />
+        </div>
+        <div class="field-group">
+          <label for="acc-ifsc">IFSC Code</label>
+          <input id="acc-ifsc" name="ifsc" type="text" placeholder="e.g. SBIN0001234" maxlength="11" style="text-transform: uppercase;" required />
+        </div>
+        <div class="withdraw-msg hidden" id="withdraw-msg"></div>
+        <button id="btn-withdraw-submit" class="btn btn-gold" type="submit">Withdraw ₹5,000</button>
+      </form>
+
+      <div class="withdraw-history hidden" id="withdraw-history"></div>
+    </div>
+  </div>
 
   <script>
     (function () {
@@ -778,11 +1030,22 @@
         return deck;
       }
 
+      function secureRandomUnit() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return buf[0] / 4294967296;
+        }
+        return Math.random();
+      }
+
       function shuffle(items) {
         const copy = [...items];
-        for (let i = copy.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [copy[i], copy[j]] = [copy[j], copy[i]];
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(secureRandomUnit() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+          }
         }
         return copy;
       }
@@ -821,6 +1084,8 @@
         tableStage: document.getElementById('table-stage'),
         hudPrompt: document.getElementById('hud-prompt'),
         roundDots: document.querySelectorAll('.r-dot'),
+        btnPrize: document.getElementById('btn-prize'),
+        btnWallet: document.getElementById('btn-wallet'),
         btnSpeed: document.getElementById('btn-speed'),
         btnReset: document.getElementById('btn-reset'),
         centerArea: document.getElementById('center-area'),
@@ -834,6 +1099,17 @@
         finalResultRow: document.getElementById('final-result-row'),
         finalFoundLabel: document.getElementById('final-found-label'),
         btnPlayAgain: document.getElementById('btn-play-again'),
+        btnNotMine: document.getElementById('btn-not-mine'),
+        walletModal: document.getElementById('wallet-modal'),
+        walletBackdrop: document.getElementById('wallet-backdrop'),
+        btnCloseWallet: document.getElementById('btn-close-wallet'),
+        walletBalance: document.getElementById('wallet-balance'),
+        withdrawForm: document.getElementById('withdraw-form'),
+        accHolder: document.getElementById('acc-holder'),
+        accNumber: document.getElementById('acc-number'),
+        accIfsc: document.getElementById('acc-ifsc'),
+        withdrawMsg: document.getElementById('withdraw-msg'),
+        withdrawHistory: document.getElementById('withdraw-history'),
       };
 
       const seats = [0, 1, 2, 3].map((i) => ({
@@ -870,6 +1146,12 @@
         el.centerDeck.classList.remove('pulse');
         void el.centerDeck.offsetWidth;
         el.centerDeck.classList.add('pulse');
+      }
+
+      function animateDeckShuffle() {
+        el.centerDeck.classList.remove('shuffling');
+        void el.centerDeck.offsetWidth;
+        el.centerDeck.classList.add('shuffling');
       }
 
       function createFanCard(card, indexInSection) {
@@ -966,7 +1248,7 @@
         el.finalPileSpot.classList.toggle('hidden', !showFinal);
 
         if (state.phase === 'intro') {
-          el.hudPrompt.textContent = 'You think, we find. Think of any card.';
+          el.hudPrompt.textContent = 'Beat us & win ₹5,000! Think of any card.';
           updateDeckVisual(52);
         } else if (state.phase === 'dealing') {
           el.hudPrompt.textContent = `Round ${state.round + 1}: Dealing cards...`;
@@ -1134,6 +1416,63 @@
         }
       }
 
+      const WALLET_KEY = 'carder24_wallet_v1';
+      function loadWallet() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(WALLET_KEY) || '{}');
+          return {
+            balance: Number(parsed.balance) || 0,
+            requests: Array.isArray(parsed.requests) ? parsed.requests : [],
+          };
+        } catch (_) {
+          return { balance: 0, requests: [] };
+        }
+      }
+
+      const wallet = loadWallet();
+
+      function saveWallet() {
+        try {
+          localStorage.setItem(WALLET_KEY, JSON.stringify(wallet));
+        } catch (_) {}
+      }
+
+      function renderWalletUI() {
+        el.btnWallet.textContent = `💼 ₹${wallet.balance.toLocaleString('en-IN')}`;
+        el.walletBalance.textContent = `₹${wallet.balance.toLocaleString('en-IN')}`;
+        if (wallet.requests.length === 0) {
+          el.withdrawHistory.classList.add('hidden');
+          el.withdrawHistory.innerHTML = '';
+        } else {
+          el.withdrawHistory.classList.remove('hidden');
+          el.withdrawHistory.innerHTML =
+            '<strong>Recent Withdraw Requests</strong>' +
+            wallet.requests
+              .slice(0, 3)
+              .map(
+                (req) =>
+                  `<div>• ₹${req.amount.toLocaleString('en-IN')} → ${req.holder} (••••${req.last4}, ${req.ifsc}) — ${req.status}</div>`
+              )
+              .join('');
+        }
+      }
+
+      function showWithdrawMsg(text, kind) {
+        el.withdrawMsg.textContent = text;
+        el.withdrawMsg.className = `withdraw-msg ${kind || ''}`;
+        el.withdrawMsg.classList.remove('hidden');
+      }
+
+      function openWalletModal() {
+        el.withdrawMsg.classList.add('hidden');
+        renderWalletUI();
+        el.walletModal.classList.remove('hidden');
+      }
+
+      function closeWalletModal() {
+        el.walletModal.classList.add('hidden');
+      }
+
       function resetGame() {
         state.runId++;
         document.querySelectorAll('.flying-card').forEach((n) => n.remove());
@@ -1143,7 +1482,9 @@
         state.sections = [[], [], [], []];
         el.finalStack.innerHTML = '';
         el.finalResultRow.classList.add('hidden');
+        el.btnNotMine.disabled = false;
         renderPhaseChrome();
+        animateDeckShuffle();
       }
 
       seats.forEach((s, idx) => {
@@ -1163,8 +1504,8 @@
 
       el.btnShuffle.addEventListener('click', () => {
         state.deck = shuffle(createDeck());
-        pulseDeck();
-        el.hudPrompt.textContent = 'Deck shuffled — think of any card.';
+        animateDeckShuffle();
+        el.hudPrompt.textContent = 'Deck freshly shuffled — think of any card!';
       });
 
       el.btnStart.addEventListener('click', () => {
@@ -1174,6 +1515,60 @@
 
       el.btnReset.addEventListener('click', resetGame);
       el.btnPlayAgain.addEventListener('click', resetGame);
+
+      el.btnNotMine.addEventListener('click', () => {
+        el.hudPrompt.textContent = 'Impossible! Check your 4 section picks & try again to win ₹5,000.';
+        el.btnNotMine.disabled = true;
+      });
+
+      el.btnPrize.addEventListener('click', openWalletModal);
+      el.btnWallet.addEventListener('click', openWalletModal);
+      el.btnCloseWallet.addEventListener('click', closeWalletModal);
+      el.walletBackdrop.addEventListener('click', closeWalletModal);
+
+      el.withdrawForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const holder = el.accHolder.value.trim();
+        const account = el.accNumber.value.replace(/\s+/g, '');
+        const ifsc = el.accIfsc.value.trim().toUpperCase();
+        el.accIfsc.value = ifsc;
+
+        if (holder.length < 2) {
+          showWithdrawMsg('Please enter valid Account Holder Name.', 'error');
+          return;
+        }
+        if (!/^\d{9,18}$/.test(account)) {
+          showWithdrawMsg('Account Number must be 9 to 18 digits.', 'error');
+          return;
+        }
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+          showWithdrawMsg('Enter a valid 11-character IFSC Code (e.g. SBIN0001234).', 'error');
+          return;
+        }
+        if (wallet.balance < 5000) {
+          showWithdrawMsg(
+            'Insufficient wallet balance (₹0). Defeat our game to win ₹5,000 first!',
+            'error'
+          );
+          return;
+        }
+
+        wallet.balance -= 5000;
+        wallet.requests.unshift({
+          amount: 5000,
+          holder,
+          last4: account.slice(-4),
+          ifsc,
+          status: 'Pending Verification',
+        });
+        saveWallet();
+        renderWalletUI();
+        el.withdrawForm.reset();
+        showWithdrawMsg(
+          'Withdraw request saved (Pending Verification). Live bank payouts require server verification.',
+          'success'
+        );
+      });
 
       const btnRotateLock = document.getElementById('btn-rotate-lock');
       if (btnRotateLock) {
@@ -1191,6 +1586,7 @@
         });
       }
 
+      renderWalletUI();
       renderPhaseChrome();
     })();
   </script>
