@@ -654,6 +654,7 @@
         <span class="team-dot team-a"></span>
         <span>Partner (Team A)</span>
         <span class="dealer-tag hidden" id="dealer-tag-2">DEALER</span>
+        <span class="dealer-tag hidden" id="timer-2">20s</span>
         <span id="count-2">0</span>
       </div>
       <div class="ai-backs" id="backs-2"></div>
@@ -665,6 +666,7 @@
         <span class="team-dot team-b"></span>
         <span>West (Team B)</span>
         <span class="dealer-tag hidden" id="dealer-tag-3">DEALER</span>
+        <span class="dealer-tag hidden" id="timer-3">20s</span>
         <span id="count-3">0</span>
       </div>
       <div class="ai-backs" id="backs-3"></div>
@@ -696,6 +698,7 @@
         <span class="team-dot team-b"></span>
         <span>East (Team B)</span>
         <span class="dealer-tag hidden" id="dealer-tag-1">DEALER</span>
+        <span class="dealer-tag hidden" id="timer-1">20s</span>
         <span id="count-1">0</span>
       </div>
       <div class="ai-backs" id="backs-1"></div>
@@ -898,6 +901,20 @@
         return bestIndices.sort((a, b) => a - b);
       }
 
+      function absorbMatchingLoose(loose, baseIndices, target, pointSuit) {
+        const baseSet = new Set(baseIndices);
+        const remaining = loose
+          .map((c, idx) => ({ c, idx }))
+          .filter((x) => !baseSet.has(x.idx));
+        const extraLocal = findBestDisjointCapturePartition(
+          remaining.map((x) => x.c),
+          target,
+          pointSuit
+        );
+        const extraIndices = extraLocal.map((li) => remaining[li].idx);
+        return [...baseIndices, ...extraIndices].sort((a, b) => a - b);
+      }
+
       function isLastTurn(rs) {
         if (!rs.openingMoveDone) return false;
         return rs.hands[0].length + rs.hands[1].length + rs.hands[2].length + rs.hands[3].length === 1;
@@ -954,15 +971,12 @@
                   const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
                   if (seen.has(mask)) continue;
                   seen.add(mask);
-                  const rem = loose.map((c, idx) => ({ c, idx })).filter((x) => !sub.includes(x.idx));
-                  const extra = findBestDisjointCapturePartition(rem.map((x) => x.c), bidVal, ps);
-                  const extraIdx = extra.map((li) => rem[li].idx);
                   moves.push({
                     type: 'build_ghar',
                     handIndex: hi,
                     handCard: hc,
                     gharValue: bidVal,
-                    usedLooseIndices: [...sub, ...extraIdx].sort((a, b) => a - b),
+                    usedLooseIndices: absorbMatchingLoose(loose, sub, bidVal, ps),
                     isUpar: false,
                   });
                 }
@@ -1025,7 +1039,7 @@
                       handIndex: hi,
                       handCard: hc,
                       gharValue: target,
-                      usedLooseIndices: sub.sort((a, b) => a - b),
+                      usedLooseIndices: absorbMatchingLoose(loose, sub, target, ps),
                       isUpar: false,
                     });
                   }
@@ -1041,7 +1055,7 @@
                 handIndex: hi,
                 handCard: hc,
                 gharId: g.id,
-                usedLooseIndices: [],
+                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
                 mode: 'upar',
                 newTargetValue: g.value,
               });
@@ -1054,12 +1068,13 @@
                 const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
                 if (seen.has(mask)) continue;
                 seen.add(mask);
+                const fullLoose = absorbMatchingLoose(loose, sub, g.value, ps);
                 moves.push({
                   type: 'add_to_ghar',
                   handIndex: hi,
                   handCard: hc,
                   gharId: g.id,
-                  usedLooseIndices: sub.sort((a, b) => a - b),
+                  usedLooseIndices: fullLoose,
                   mode: 'toda',
                   newTargetValue: g.value,
                 });
@@ -1069,7 +1084,7 @@
                     handIndex: hi,
                     handCard: hc,
                     gharId: g.id,
-                    usedLooseIndices: sub.sort((a, b) => a - b),
+                    usedLooseIndices: fullLoose,
                     mode: 'shamil',
                     newTargetValue: g.value,
                   });
@@ -1085,7 +1100,7 @@
                     handIndex: hi,
                     handCard: hc,
                     gharId: g.id,
-                    usedLooseIndices: [],
+                    usedLooseIndices: absorbMatchingLoose(loose, [], combined, ps),
                     mode: 'upgrade',
                     newTargetValue: combined,
                   });
@@ -1545,6 +1560,34 @@
         return `${who} threw ${c}`;
       }
 
+      const AI_TURN_SECONDS = 20;
+
+      function clearAITimers() {
+        for (const s of [1, 2, 3]) {
+          const tEl = document.getElementById(`timer-${s}`);
+          if (tEl) tEl.classList.add('hidden');
+        }
+      }
+
+      async function waitForAIStep(seat, statusPrefix, myRun, seconds = AI_TURN_SECONDS) {
+        clearAITimers();
+        const timerEl = document.getElementById(`timer-${seat}`);
+        for (let sec = seconds; sec >= 1; sec--) {
+          if (match.runId !== myRun) {
+            clearAITimers();
+            return false;
+          }
+          el.poolStatus.textContent = `${statusPrefix} (${sec}s)`;
+          if (timerEl) {
+            timerEl.textContent = `⏱ ${sec}s`;
+            timerEl.classList.remove('hidden');
+          }
+          await sleep(1000);
+        }
+        clearAITimers();
+        return match.runId === myRun;
+      }
+
       async function executeHumanMove(move) {
         const myRun = match.runId;
         match.selectedHandIdx = null;
@@ -1561,10 +1604,9 @@
         while (!rs.roundOver && rs.turn !== 0) {
           if (match.runId !== myRun) return;
           const seat = rs.turn;
-          el.poolStatus.textContent = `${SEAT_NAMES[seat]}'s turn...`;
           renderTable();
-          await sleep(620);
-          if (match.runId !== myRun) return;
+          const ok = await waitForAIStep(seat, `${SEAT_NAMES[seat]}'s turn...`, myRun);
+          if (!ok) return;
 
           const move = chooseAIMove(rs, seat);
           const ev = applyMove(rs, seat, move);
@@ -1711,14 +1753,16 @@
         if (rs.bidder === 0) {
           showHumanBidModal();
         } else {
-          await sleep(450);
-          if (match.runId !== myRun) return;
+          const ok = await waitForAIStep(
+            rs.bidder,
+            `${SEAT_NAMES[rs.bidder]} choosing Ghar to ask...`,
+            myRun
+          );
+          if (!ok) return;
           rs.bidValue = chooseAIBid(rs.hands[rs.bidder], rs.pointSuit);
           rs.poolOpen = true;
           el.poolStatus.textContent = `${SEAT_NAMES[rs.bidder]} asked for ${rankLabel(rs.bidValue)} Ghar! Pool opened.`;
           renderTable();
-          await sleep(500);
-          if (match.runId !== myRun) return;
           advanceTurnLoop(myRun);
         }
       }
@@ -1806,6 +1850,7 @@
 
       el.btnNewMatch.addEventListener('click', () => {
         match.runId++;
+        clearAITimers();
         el.bidModal.classList.add('hidden');
         el.summaryModal.classList.add('hidden');
         el.jDrawStatus.classList.add('hidden');

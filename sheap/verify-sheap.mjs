@@ -127,6 +127,44 @@ function runTests() {
   assert.equal(aiMove.type, 'build_ghar', 'AI should build 9 Ghar instead of leaving lone Q');
   assert.equal(aiMove.handCard.id, '2-clubs', 'AI should use 2♣ to build 9 Ghar with 7♣ + 9♣');
 
+  // 4b. Verify normal-turn Ghar build absorbs matching loose cards in pool:
+  // Pool has [4♥, J♣], hand has [7♠, J♦]; building 11 (J) Ghar with 7♠ must pull BOTH 4♥ and J♣!
+  const normalBuildState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('7-spades'), pick('J-diamonds'), pick('3-clubs')],
+      1: [pick('2-spades')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('4-hearts'), pick('J-clubs')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 11,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const build11 = getLegalMoves(normalBuildState, 0).find(
+    (m) => m.type === 'build_ghar' && m.handCard.id === '7-spades' && m.gharValue === 11
+  );
+  assert.ok(build11, 'Must allow building 11 (J) Ghar with 7♠ + 4♥');
+  assert.deepEqual(
+    build11.usedLooseIndices,
+    [0, 1],
+    'Building 11 (J) Ghar with 7+4 must also absorb loose J♣ from pool'
+  );
+  applyMove(normalBuildState, 0, build11);
+  assert.equal(normalBuildState.poolLoose.length, 0, 'Loose J♣ must have moved into the 11 Ghar');
+  assert.equal(normalBuildState.ghars[0].cards.length, 3, '11 Ghar must hold 7♠, 4♥, and J♣');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -169,6 +207,8 @@ function runTests() {
   new vm.Script(inlineScript, { filename: 'sheap/index.html' });
   assert.ok(html.includes('privacy-curtain'), 'Must include privacy blackout curtain');
   assert.ok(html.includes('rotate-overlay'), 'Must include rotate overlay');
+  assert.ok(inlineScript.includes('AI_TURN_SECONDS = 20'), 'AI step must wait 20 seconds');
+  assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
   const ids = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of ids) {
     assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in sheap/index.html`);

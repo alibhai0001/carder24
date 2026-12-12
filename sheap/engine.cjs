@@ -173,6 +173,20 @@
     return bestIndices.sort((a, b) => a - b);
   }
 
+  function absorbMatchingLoose(loose, baseIndices, target, pointSuit) {
+    const baseSet = new Set(baseIndices);
+    const remaining = loose
+      .map((c, idx) => ({ c, idx }))
+      .filter((x) => !baseSet.has(x.idx));
+    const extraLocal = findBestDisjointCapturePartition(
+      remaining.map((x) => x.c),
+      target,
+      pointSuit
+    );
+    const extraIndices = extraLocal.map((li) => remaining[li].idx);
+    return [...baseIndices, ...extraIndices].sort((a, b) => a - b);
+  }
+
   /**
    * Simulates the initial Jack (J) draw starting anti-clockwise from seat 0.
    * Returns the seat index of the first player to receive a Jack, plus the draw log.
@@ -330,20 +344,12 @@
               const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
               if (seenMasks.has(mask)) continue;
               seenMasks.add(mask);
-              // Also absorb any other disjoint loose cards that sum to bidVal (like pool's 9)
-              const remainingLoose = loose.map((c, idx) => ({ c, idx })).filter((x) => !sub.includes(x.idx));
-              const extraCapLocal = findBestDisjointCapturePartition(
-                remainingLoose.map((x) => x.c),
-                bidVal,
-                pointSuit
-              );
-              const extraIndices = extraCapLocal.map((li) => remainingLoose[li].idx);
               moves.push({
                 type: 'build_ghar',
                 handIndex: hi,
                 handCard: hc,
                 gharValue: bidVal,
-                usedLooseIndices: [...sub, ...extraIndices].sort((a, b) => a - b),
+                usedLooseIndices: absorbMatchingLoose(loose, sub, bidVal, pointSuit),
                 isUpar: false,
               });
             }
@@ -413,7 +419,7 @@
                   handIndex: hi,
                   handCard: hc,
                   gharValue: target,
-                  usedLooseIndices: sub.sort((a, b) => a - b),
+                  usedLooseIndices: absorbMatchingLoose(loose, sub, target, pointSuit),
                   isUpar: false,
                 });
               }
@@ -431,8 +437,8 @@
             handIndex: hi,
             handCard: hc,
             gharId: g.id,
-            usedLooseIndices: [],
-            mode: g.ownerTeam === team ? 'upar' : 'upar',
+            usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
+            mode: 'upar',
             newTargetValue: g.value,
           });
         }
@@ -446,13 +452,14 @@
             const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
             if (seenMasks.has(mask)) continue;
             seenMasks.add(mask);
+            const fullLoose = absorbMatchingLoose(loose, sub, g.value, pointSuit);
             // Option: Toda (just add)
             moves.push({
               type: 'add_to_ghar',
               handIndex: hi,
               handCard: hc,
               gharId: g.id,
-              usedLooseIndices: sub.sort((a, b) => a - b),
+              usedLooseIndices: fullLoose,
               mode: 'toda',
               newTargetValue: g.value,
             });
@@ -463,7 +470,7 @@
                 handIndex: hi,
                 handCard: hc,
                 gharId: g.id,
-                usedLooseIndices: sub.sort((a, b) => a - b),
+                usedLooseIndices: fullLoose,
                 mode: 'shamil',
                 newTargetValue: g.value,
               });
@@ -481,7 +488,7 @@
                 handIndex: hi,
                 handCard: hc,
                 gharId: g.id,
-                usedLooseIndices: [],
+                usedLooseIndices: absorbMatchingLoose(loose, [], combined, pointSuit),
                 mode: 'upgrade',
                 newTargetValue: combined,
               });
