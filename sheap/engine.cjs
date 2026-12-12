@@ -510,12 +510,14 @@
         }
       }
 
-      // 4. Throw (Discard)
-      moves.push({
-        type: 'throw',
-        handIndex: hi,
-        handCard: hc,
-      });
+      // 4. Throw (Discard) — forbidden if hc can capture loose cards or matches any active Ghar!
+      if (looseCap.length === 0 && matchingGhars.length === 0) {
+        moves.push({
+          type: 'throw',
+          handIndex: hi,
+          handCard: hc,
+        });
+      }
     }
 
     // Fallback safety: if opening bid somehow had no matching move, allow throwing bid card (or any card)
@@ -734,6 +736,9 @@
     const loose = roundState.poolLoose;
     const ghars = roundState.ghars;
     const handLen = hand.length;
+    const myTeamPts = sumPoints(roundState.captured[team], ps);
+    const hasMyTen = roundState.captured[team].some((c) => isSpecialTen(c, ps));
+    const sookiRisk = handLen <= 4 && myTeamPts < 22 && !hasMyTen;
 
     const countByValue = {};
     for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
@@ -763,39 +768,59 @@
           if (g) capPts += sumPoints(g.cards, ps);
         }
 
-        if (m.isSheap) score += 500;
-        score += capPts * 6 + m.capturedLooseIndices.length * 2;
-
-        const remainingLooseCount = loose.length - m.capturedLooseIndices.length;
-        const remainingGharsCount = ghars.length - m.capturedGharIds.length;
-        // Avoid leaving just 1 loose card and 0 Ghars (invites opponent Sheap +50!)
-        if (remainingLooseCount === 1 && remainingGharsCount === 0 && !isLastTurn(roundState)) {
-          score -= 95;
+        if (m.isSheap) {
+          score += 360 + capPts * 4;
+        } else {
+          score += capPts * 6 + m.capturedLooseIndices.length * 2;
         }
-        // Don't prematurely collect Partner's Pakka/Full Ghar early if few points or more cards left
+
+        if (sookiRisk && capPts >= 4) {
+          score += 95;
+        }
+
+        const capLooseSet = new Set(m.capturedLooseIndices);
+        const remLoose = loose.filter((_, idx) => !capLooseSet.has(idx));
+        const capGharSet = new Set(m.capturedGharIds);
+        const remGhars = ghars.filter((g) => !capGharSet.has(g.id));
+
+        // CRITICAL SHEAP RISK: leaving 1 single target alone (1 loose card OR 1 Ghar alone!)
+        if (remLoose.length + remGhars.length === 1 && !isLastTurn(roundState)) {
+          const soleVal = remLoose.length === 1 ? remLoose[0].value : remGhars[0].value;
+          const outside = Math.max(0, 4 - (knownCountByValue[soleVal] || 0));
+          if (outside > 0) {
+            const emergency = (sookiRisk && capPts >= 8) || handLen <= 2;
+            score -= emergency ? outside * 40 : 220 + outside * 90;
+          }
+        }
+
+        // Ghar collection discipline: avoid collecting low-point Ghars early unless Sooki risk or Sheap
         for (const gid of m.capturedGharIds) {
           const g = ghars.find((x) => x.id === gid);
-          if (g && g.ownerTeam === team && g.isPakka && handLen > 3 && !m.isSheap) {
-            score -= 60;
-          }
-          if (g && g.ownerTeam !== team) {
-            score += 45; // Breaking/capturing opponent's Ghar is great!
+          if (!g) continue;
+          const gp = sumPoints(g.cards, ps);
+          if (g.ownerTeam === team) {
+            if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
+              score -= gp < 8 ? 90 : 50;
+            }
+          } else if (gp >= 6 || sookiRisk || m.isSheap) {
+            score += 42;
+          } else if (handLen > 3 && !m.isSheap) {
+            score -= 25;
           }
         }
       } else if (m.type === 'build_ghar') {
         let poolPts = 0;
         for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
-        const remainingLooseCount = loose.length - m.usedLooseIndices.length;
+        const usedSet = new Set(m.usedLooseIndices);
+        const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
 
-        score += 42 + poolPts * 4 + m.usedLooseIndices.length * 4;
-        if (m.isUpar) score += 28; // Locks Ghar immediately!
-        if (hcPts > 0 && !m.isUpar) {
-          // Putting a point card into our own Ghar is safe if we control it, slightly risky if Kacha
-          score += 5;
-        }
-        if (remainingLooseCount === 1 && ghars.length === 0) {
-          // Building a Ghar leaves 1 Ghar + 1 loose card (not 1 card alone, though still slightly risky)
-          score -= 10;
+        score += 54 + poolPts * 4 + m.usedLooseIndices.length * 4;
+        if (m.isUpar) score += 28;
+        if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(roundState)) {
+          const outside = Math.max(0, 4 - (knownCountByValue[m.gharValue] || 0));
+          if (outside > 0) {
+            score -= m.isUpar ? outside * 45 : 140 + outside * 60;
+          }
         }
       } else if (m.type === 'add_to_ghar') {
         let loosePts = 0;

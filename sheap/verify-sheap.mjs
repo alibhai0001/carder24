@@ -212,6 +212,47 @@ function runTests() {
   );
   assert.equal(pakkaBreak, undefined, 'Pakka 12 Ghar (7+5+Q = 24 > 12) must NOT be breakable');
 
+  // 4d. Verify cannot throw a card that matches loose cards or an active Ghar
+  const noThrowState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('9-diamonds'), pick('Q-spades'), pick('3-clubs')],
+      1: [pick('2-spades')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('9-clubs')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('7-clubs'), pick('5-diamonds')],
+        ownerTeam: 'B',
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const nineMoves = getLegalMoves(noThrowState, 0).filter((m) => m.handCard.id === '9-diamonds');
+  assert.equal(nineMoves.some((m) => m.type === 'throw'), false, 'Cannot throw 9♦ when 9♣ is on pool');
+  assert.equal(nineMoves.some((m) => m.type === 'capture'), true, 'Must allow collecting 9♣ with 9♦');
+
+  const queenMoves = getLegalMoves(noThrowState, 0).filter((m) => m.handCard.id === 'Q-spades');
+  assert.equal(queenMoves.length, 1, 'Holding single Q♠ with 12 Ghar on table can only collect it');
+  assert.equal(queenMoves[0].type, 'capture');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

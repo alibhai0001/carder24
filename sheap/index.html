@@ -1087,7 +1087,9 @@
             }
           }
 
-          moves.push({ type: 'throw', handIndex: hi, handCard: hc });
+          if (looseCap.length === 0 && matchingGhars.length === 0) {
+            moves.push({ type: 'throw', handIndex: hi, handCard: hc });
+          }
         }
 
         if (moves.length === 0 && hand.length > 0) {
@@ -1249,6 +1251,10 @@
         const hand = rs.hands[seat];
         const loose = rs.poolLoose;
         const ghars = rs.ghars;
+        const handLen = hand.length;
+        const myTeamPts = sumPoints(rs.captured[team], ps);
+        const hasMyTen = rs.captured[team].some((c) => isSpecialTen(c, ps));
+        const sookiRisk = handLen <= 4 && myTeamPts < 22 && !hasMyTen;
         const countByValue = {};
         for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
 
@@ -1272,36 +1278,62 @@
               const g = ghars.find((x) => x.id === gid);
               if (g) capPts += sumPoints(g.cards, ps);
             }
-            if (m.isSheap) score += 500;
-            score += capPts * 6 + m.capturedLooseIndices.length * 2;
-            const remLoose = loose.length - m.capturedLooseIndices.length;
-            const remGhars = ghars.length - m.capturedGharIds.length;
-            if (remLoose === 1 && remGhars === 0 && !isLastTurn(rs)) score -= 95;
+            if (m.isSheap) score += 360 + capPts * 4;
+            else score += capPts * 6 + m.capturedLooseIndices.length * 2;
+            if (sookiRisk && capPts >= 4) score += 95;
+
+            const capLooseSet = new Set(m.capturedLooseIndices);
+            const remLoose = loose.filter((_, idx) => !capLooseSet.has(idx));
+            const capGharSet = new Set(m.capturedGharIds);
+            const remGhars = ghars.filter((g) => !capGharSet.has(g.id));
+            if (remLoose.length + remGhars.length === 1 && !isLastTurn(rs)) {
+              const soleVal = remLoose.length === 1 ? remLoose[0].value : remGhars[0].value;
+              const outside = Math.max(0, 4 - (knownCountByValue[soleVal] || 0));
+              if (outside > 0) {
+                const emergency = (sookiRisk && capPts >= 8) || handLen <= 2;
+                score -= emergency ? outside * 40 : 220 + outside * 90;
+              }
+            }
             for (const gid of m.capturedGharIds) {
               const g = ghars.find((x) => x.id === gid);
-              if (g && g.ownerTeam === team && isGharPakka(g) && hand.length > 3 && !m.isSheap) score -= 60;
-              if (g && g.ownerTeam !== team) score += 45;
+              if (!g) continue;
+              const gp = sumPoints(g.cards, ps);
+              if (g.ownerTeam === team) {
+                if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
+                  score -= gp < 8 ? 90 : 50;
+                }
+              } else if (gp >= 6 || sookiRisk || m.isSheap) {
+                score += 42;
+              } else if (handLen > 3 && !m.isSheap) {
+                score -= 25;
+              }
             }
           } else if (m.type === 'build_ghar') {
             let poolPts = 0;
             for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
-            score += 42 + poolPts * 4 + m.usedLooseIndices.length * 4 + (m.isUpar ? 28 : 0);
+            const usedSet = new Set(m.usedLooseIndices);
+            const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
+            score += 54 + poolPts * 4 + m.usedLooseIndices.length * 4 + (m.isUpar ? 28 : 0);
+            if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(rs)) {
+              const outside = Math.max(0, 4 - (knownCountByValue[m.gharValue] || 0));
+              if (outside > 0) score -= m.isUpar ? outside * 45 : 140 + outside * 60;
+            }
           } else if (m.type === 'add_to_ghar') {
             let loosePts = 0;
             for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
             const g = ghars.find((x) => x.id === m.gharId);
-            if (m.mode === 'shamil') score += 92 + (hcPts + loosePts) * 4;
-            else if (m.mode === 'upar') score += 80 + hcPts * 3;
-            else if (m.mode === 'toda') score += 55 + (hcPts + loosePts) * 4 + (g && isGharPakka(g) ? 20 : 0);
-            else score += 65 + hcPts * 3;
+            if (m.mode === 'shamil') score += 96 + (hcPts + loosePts) * 4;
+            else if (m.mode === 'upar') score += 82 + hcPts * 3;
+            else if (m.mode === 'toda') score += 58 + (hcPts + loosePts) * 4 + (g && isGharPakka(g) ? 24 : 0);
+            else score += 68 + hcPts * 3;
           } else {
             const outside = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
             score -= 40 + hcPts * 18;
             if (isSpecialTen(hc, ps)) score -= 60;
-            if (hcPts === 0 && countByValue[hc.value] >= 2) score += 22;
+            if (hcPts === 0 && countByValue[hc.value] >= 2) score += 24;
             if (loose.length === 0 && ghars.length === 0) {
-              score -= outside * 22;
-              if (outside === 0) score += 35;
+              score -= outside * 26;
+              if (outside === 0) score += 45;
             } else {
               score -= outside * 4;
             }
