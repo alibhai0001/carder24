@@ -165,6 +165,53 @@ function runTests() {
   assert.equal(normalBuildState.poolLoose.length, 0, 'Loose J♣ must have moved into the 11 Ghar');
   assert.equal(normalBuildState.ghars[0].cards.length, 3, '11 Ghar must hold 7♠, 4♥, and J♣');
 
+  // 4c. Verify Kacha vs Pakka rule:
+  // Kacha 12 (Q) Ghar from [7, 5] (sum=12) CAN be broken by Ace (1) into 13 (K);
+  // Pakka 12 (Q) Ghar from [7, 5, Q] (sum=24 > 12) CANNOT be broken!
+  const kachaState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('A-hearts'), pick('K-clubs')],
+      1: [pick('2-spades')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('7-clubs'), pick('5-diamonds')],
+        ownerTeam: 'B',
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const breakMove = getLegalMoves(kachaState, 0).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'upgrade' && m.handCard.id === 'A-hearts' && m.newTargetValue === 13
+  );
+  assert.ok(breakMove, 'Kacha 12 Ghar (7+5) must be breakable with A into 13 (K)');
+
+  // Now make it Pakka by adding Q (7+5+Q = 24 > 12)
+  kachaState.ghars[0].cards.push(pick('Q-hearts'));
+  const pakkaBreak = getLegalMoves(kachaState, 0).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'upgrade'
+  );
+  assert.equal(pakkaBreak, undefined, 'Pakka 12 Ghar (7+5+Q = 24 > 12) must NOT be breakable');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -207,7 +254,9 @@ function runTests() {
   new vm.Script(inlineScript, { filename: 'sheap/index.html' });
   assert.ok(html.includes('privacy-curtain'), 'Must include privacy blackout curtain');
   assert.ok(html.includes('rotate-overlay'), 'Must include rotate overlay');
-  assert.ok(inlineScript.includes('AI_TURN_SECONDS = 20'), 'AI step must wait 20 seconds');
+  assert.ok(inlineScript.includes('randomAISeconds'), 'AI step must use 6-15s random timer');
+  assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');
+  assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
   const ids = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of ids) {

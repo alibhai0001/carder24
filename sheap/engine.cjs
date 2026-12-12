@@ -173,6 +173,16 @@
     return bestIndices.sort((a, b) => a - b);
   }
 
+  const SUIT_ORDER = { spades: 0, hearts: 1, diamonds: 2, clubs: 3 };
+
+  function sortHand(cards) {
+    return [...cards].sort((a, b) => a.value - b.value || SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit]);
+  }
+
+  function isGharPakka(g) {
+    return g.cards.reduce((sum, c) => sum + c.value, 0) > g.value;
+  }
+
   function absorbMatchingLoose(loose, baseIndices, target, pointSuit) {
     const baseSet = new Set(baseIndices);
     const remaining = loose
@@ -233,10 +243,10 @@
       pointSuit,
       deck: deck.slice(8), // 44 cards remaining
       hands: {
-        0: bidder === 0 ? bidderHand : [],
-        1: bidder === 1 ? bidderHand : [],
-        2: bidder === 2 ? bidderHand : [],
-        3: bidder === 3 ? bidderHand : [],
+        0: bidder === 0 ? sortHand(bidderHand) : [],
+        1: bidder === 1 ? sortHand(bidderHand) : [],
+        2: bidder === 2 ? sortHand(bidderHand) : [],
+        3: bidder === 3 ? sortHand(bidderHand) : [],
       },
       poolLoose: pool, // Closed until bidder announces Ghar call
       poolOpen: false,
@@ -274,6 +284,9 @@
       }
     }
     roundState.deck = roundState.deck.slice(ptr);
+    for (let s = 0; s < 4; s++) {
+      roundState.hands[s] = sortHand(roundState.hands[s]);
+    }
     roundState.openingMoveDone = true;
   }
 
@@ -478,8 +491,8 @@
           }
         }
 
-        // Upgrade Kacha (unlocked) Ghar to higher target V (9..13) if player holds V
-        if (!g.isPakka) {
+        // Upgrade Kacha (unlocked: card sum === ghar.value) Ghar to higher target V (9..13) if player holds V
+        if (!isGharPakka(g)) {
           const combined = g.value + hc.value;
           if (combined >= 9 && combined <= 13 && combined > g.value && countByValue[combined] >= 1) {
             if (!ghars.some((other) => other.id !== g.id && other.value === combined)) {
@@ -572,16 +585,18 @@
       });
       roundState.poolLoose = remainingLoose;
 
-      roundState.ghars.push({
+      const newGhar = {
         id: roundState.nextGharId++,
         value: move.gharValue,
         cards: gharCards,
         ownerTeam: team,
-        isPakka: Boolean(move.isUpar),
+        isPakka: false,
         hasShamil: false,
-      });
+      };
+      newGhar.isPakka = isGharPakka(newGhar);
+      roundState.ghars.push(newGhar);
       event.gharValue = move.gharValue;
-      event.isUpar = Boolean(move.isUpar);
+      event.isUpar = newGhar.isPakka;
     } else if (move.type === 'add_to_ghar') {
       const ghar = roundState.ghars.find((g) => g.id === move.gharId);
       const usedSet = new Set(move.usedLooseIndices);
@@ -594,15 +609,13 @@
       roundState.poolLoose = remainingLoose;
 
       ghar.cards.push(...addedCards);
-      if (move.mode === 'upar' || move.mode === 'shamil') {
-        ghar.isPakka = true;
-        if (move.mode === 'shamil') ghar.hasShamil = true;
-      }
+      if (move.mode === 'shamil') ghar.hasShamil = true;
       if (move.mode === 'upgrade') {
         ghar.value = move.newTargetValue;
         ghar.ownerTeam = team;
-        ghar.isPakka = false;
+        ghar.hasShamil = false;
       }
+      ghar.isPakka = isGharPakka(ghar);
       event.mode = move.mode;
       event.gharValue = ghar.value;
     } else if (move.type === 'throw') {
@@ -847,6 +860,8 @@
     nextSeat,
     createDeck,
     shuffle,
+    sortHand,
+    isGharPakka,
     getCardPoints,
     isSpecialTen,
     sumPoints,
