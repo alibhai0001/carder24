@@ -1216,6 +1216,9 @@
             ownerTeam: team,
             isPakka: false,
             hasShamil: false,
+            shamilSeats: [],
+            uparSeats: [],
+            confirmedFull: false,
           };
           newGhar.isPakka = isGharPakka(newGhar);
           rs.ghars.push(newGhar);
@@ -1232,11 +1235,29 @@
           });
           rs.poolLoose = remLoose;
           ghar.cards.push(...added);
-          if (move.mode === 'shamil') ghar.hasShamil = true;
+          ghar.shamilSeats = ghar.shamilSeats || [];
+          ghar.uparSeats = ghar.uparSeats || [];
+          if (move.mode === 'shamil') {
+            ghar.hasShamil = true;
+            if (!ghar.shamilSeats.includes(seat)) ghar.shamilSeats.push(seat);
+          }
+          if (move.mode === 'upar') {
+            if (!ghar.uparSeats.includes(seat)) ghar.uparSeats.push(seat);
+          }
           if (move.mode === 'upgrade') {
             ghar.value = move.newTargetValue;
             ghar.ownerTeam = team;
             ghar.hasShamil = false;
+            ghar.shamilSeats = [];
+            ghar.uparSeats = [];
+            ghar.confirmedFull = false;
+          }
+          const teamSignaledBoth =
+            ghar.shamilSeats.length > 0 &&
+            (ghar.uparSeats.some((s) => s !== ghar.shamilSeats[0]) ||
+              ghar.cards.filter((c) => c.value === ghar.value).length >= 2);
+          if (ghar.hasShamil && ghar.uparSeats.length > 0 && teamSignaledBoth) {
+            ghar.confirmedFull = true;
           }
           ghar.isPakka = isGharPakka(ghar);
           event.mode = move.mode;
@@ -1295,10 +1316,29 @@
         for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
 
         const knownCountByValue = { ...countByValue };
-        for (const c of loose) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
-        for (const g of ghars) for (const c of g.cards) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
-        for (const c of rs.captured.A) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
-        for (const c of rs.captured.B) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+        const seenPointValues = new Set();
+        for (const c of hand) if (c.suit === ps) seenPointValues.add(c.value);
+        for (const c of loose) {
+          knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+          if (c.suit === ps) seenPointValues.add(c.value);
+        }
+        for (const g of ghars) {
+          for (const c of g.cards) {
+            knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+            if (c.suit === ps) seenPointValues.add(c.value);
+          }
+        }
+        for (const c of rs.captured.A) {
+          knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+          if (c.suit === ps) seenPointValues.add(c.value);
+        }
+        for (const c of rs.captured.B) {
+          knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+          if (c.suit === ps) seenPointValues.add(c.value);
+        }
+
+        const isPointCardStillOut = (val) => !seenPointValues.has(val);
+        const hasPointCardInHand = (val) => hand.some((c) => c.value === val && c.suit === ps);
 
         let best = moves[0];
         let bestScore = -Infinity;
@@ -1335,8 +1375,12 @@
               if (!g) continue;
               const gp = sumPoints(g.cards, ps);
               if (g.ownerTeam === team) {
-                if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
-                  score -= gp < 8 ? 90 : 50;
+                if (hcPts === 0 && isPointCardStillOut(g.value) && handLen > 1 && !m.isSheap) {
+                  score -= 130;
+                } else if (hc.suit === ps && !g.confirmedFull && handLen <= 5) {
+                  score += 55;
+                } else if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
+                  score -= g.confirmedFull ? 75 : (gp < 8 ? 90 : 50);
                 }
               } else if (gp >= 6 || sookiRisk || m.isSheap) {
                 score += 42;
@@ -1358,10 +1402,26 @@
             let loosePts = 0;
             for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
             const g = ghars.find((x) => x.id === m.gharId);
-            if (m.mode === 'shamil') score += 96 + (hcPts + loosePts) * 4;
-            else if (m.mode === 'upar') score += 82 + hcPts * 3;
-            else if (m.mode === 'toda') score += 58 + (hcPts + loosePts) * 4 + (g && isGharPakka(g) ? 24 : 0);
-            else score += 68 + hcPts * 3;
+            if (m.mode === 'shamil') {
+              score += 102 + (hcPts === 0 ? 35 : -20) + loosePts * 4;
+            } else if (m.mode === 'upar') {
+              if (hc.suit === ps && countByValue[g.value] === 1) {
+                score -= 160;
+              } else {
+                score += 85 + (hcPts === 0 ? 25 : 0);
+                if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.length > 0 && !g.confirmedFull) {
+                  score += 50;
+                }
+                if (g && g.ownerTeam === team && isPointCardStillOut(g.value)) {
+                  score += 40;
+                }
+              }
+            } else if (m.mode === 'toda') {
+              score += 58 + (hcPts + loosePts) * 4;
+              if (g && (g.confirmedFull || isGharPakka(g))) score += 32;
+            } else {
+              score += 68 + hcPts * 3;
+            }
           } else {
             const outside = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
             score -= 40 + hcPts * 20;
@@ -1382,8 +1442,23 @@
               score -= outside * 4;
             } else {
               score -= outside * 4;
+              if (hcPts === 0 && !hasPointCardInHand(hc.value)) {
+                for (const lc of loose) {
+                  const target = lc.value + hc.value;
+                  if (target >= 11 && target <= 13 && isPointCardStillOut(target)) {
+                    if (ghars.length < 2 || ghars.some((g) => g.value === target && g.ownerTeam === team && !g.confirmedFull)) {
+                      score += 20;
+                      break;
+                    }
+                  }
+                }
+              }
             }
             if (ghars.some((g) => g.value === hc.value)) score -= 35;
+            for (const g of ghars) {
+              const diff = g.value - hc.value;
+              if (diff > 0 && loose.some((lc) => lc.value === diff)) score -= 18;
+            }
           }
           if (score > bestScore) {
             bestScore = score;
@@ -1581,7 +1656,7 @@
           const lbl = document.createElement('div');
           lbl.className = 'ghar-label';
           lbl.textContent = `🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam} • ${
-            pakka ? (g.hasShamil ? 'SHAMIL (FULL)' : 'PAKKA') : 'KACHA'
+            pakka ? (g.confirmedFull ? 'FULL (CONFIRMED)' : (g.hasShamil ? 'SHAMIL' : 'PAKKA')) : 'KACHA'
           }`;
           const row = document.createElement('div');
           row.className = 'ghar-cards-row';

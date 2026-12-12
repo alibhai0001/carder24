@@ -322,6 +322,50 @@ function runTests() {
   assert.equal(bestAfterNine.type, 'throw');
   assert.equal(bestAfterNine.handCard.id, '6-hearts', 'Must throw 0-pt 6♥ (15 > 13) over 4♦ (13 risk) or Q♠ (12 pts)');
 
+  // 4g. Verify Shamil -> Upar Full Ghar confirmation & Number-Suit Collector coordination:
+  // Team A has K Ghar where Partner (seat 2) called Shamil. Seat 0 holds 0-pt K♥ & K♦ while K♠ (13 pts) is out with Partner.
+  // Seat 0 MUST Upar (not collect!), confirming FULL Ghar so Partner collects with K♠!
+  const coordState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-hearts'), pick('K-diamonds'), pick('3-clubs')],
+      1: [pick('2-spades')],
+      2: [pick('K-spades'), pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('4-clubs'), pick('8-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('9-clubs'), pick('4-hearts'), pick('K-clubs')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: true,
+        shamilSeats: [2],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const coordMove = chooseAIMove(coordState, 0);
+  assert.equal(coordMove.type, 'add_to_ghar', '0-pt K holder must NOT collect Team K Ghar when K♠ is with Partner');
+  assert.equal(coordMove.mode, 'upar', 'Seat 0 must Upar after Partner Shamil to confirm FULL Ghar');
+  applyMove(coordState, 0, coordMove);
+  assert.equal(coordState.ghars[0].confirmedFull, true, 'Ghar must now be confirmed FULL to both partners');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
