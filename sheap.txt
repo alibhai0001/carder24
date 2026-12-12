@@ -1,0 +1,260 @@
+chalo ab isi me ek new game add krte h :-
+
+
+
+sheap game:-
+
+
+
+rule sun lo :-
+
+
+
+sabse pehle number card select krne honge :-
+
+
+
+chidi / hukum/paan/eet
+
+ye game 2vs2 ka hota h means isme 2 -2 logo ki jodi bnke khlena hota h 
+
+and wo table pe is position me hote h :-
+jodidar aapke exact opposite sit krega table pe.
+
+charo color me se kisi ek ko select krna hota h.
+
+
+
+eet ka 10 jo hota h uska value 6 retha h.
+
+
+
+and jisko bhi select kra gya uska value rhega jaise ki :-
+
+
+
+A:- 1
+
+2:-2
+
+..
+
+..
+
+..
+
+10:- 10
+
+J:-11
+
+Q:-12
+
+K:-13
+
+
+
+and agr eet hi select kr diya to us time hukum ke 10 ki value 6 rhegi 
+
+
+
+total numbers kitne ho tum count 100 ho jayenge.
+
+
+
+ab real game suno:-
+
+
+
+isme jo bhi card devident hoga wo user hoga na ki desk me bich se card devident honge.
+
+
+
+wo select hoga card 52 ko shuffle hokr J fees krni hogi automatic game shuru hote hi .
+
+
+
+charo players ko :- jiske pass J pehle aayega wo card devidator hoga.
+
+
+
+rotation anticlock wise:-
+
+
+
+ab devide kuch is trah se krne h cards ko :-
+
+
+
+first me card devident is trah se card ko devide krega :-
+
+
+
+uske apne right me jo player h usko wo 4 cards dega and 4 cards pool me rkhega ab in cards ko wo chahy to one by one bhi khud ko and apne first right player ko de skta h ya 2 by 2 de skta h ya direct 4-4 cards bhi de skta h untill pool me card na ho jaye and user ko bhi 4 card na ho jaye tab tk. dhyan rkhna isme jo card devidentor h use apne pass right me play ko pehle wala card dena h means wo pehli bar me use 1 bhi de skta uske baad pool me ek rkhega fir se ek  use dega and fir ek pool me rkhega ese krke 4 card us right wale user k pass ho jayenge and 4 cards pool me .
+
+
+
+ab main cheez jo dhyan rkhni h wo h ye :-
+
+
+
+ab baaki cards ko abhi devident nhi krna h jab tk ki jis user ko cards diye the wo kuch ask na kr le:-
+
+
+
+us user ke cards me 9 ya 9 se bde cards aaye tbhi wo ghar ask kr skta h.
+
+
+
+jaise hi wo kuch bhi ask krega pool ke cards open ho jayenge .
+
+
+
+dhyan rkhna tab tak cards pool ke close rhenge.
+
+
+
+ab use apna ghr bnana h jo usne ask kra wo number ka :-
+
+
+
+by adding card numbers like this :-
+
+
+
+maan lo player ko ye card mile :-
+
+
+
+9,2,5,K
+
+sabse pehle wo notice krega ki uske pass numbers wale cards kon se h and use 9 aur 13 me se kise mangna h ghar k liye :-
+
+9 eet ka
+
+2 chidi
+
+5 eet
+
+K hukum
+
+
+
+to agr starting of game me number cards hukum ko agr select kiya gya tha to wo kosish krega ki 9 ko hi ask kre kyoki 9 ke alawa K jo h wo 13 number ka h card isiliye agr pool ke cards se and uske hath me jo card h ghar nhi bna paya to use wo card pool me fena pdega jiska usne ghr manga tha and isme sabse bda catch yhi h ki apne numbers wale cards ko pool me fekne se bachna.
+
+ab maan lo usne 9 manga jiska value to 0 h and 
+
+maan lo pool ke cards me ye numbers the :-
+
+
+
+2,7,Q,9
+
+and player ko ab apna 9 ka ghr bnana h sbse khusi ki baat ye h ki pool me 9 aa gya h directly lekin wo fir bhi all other possibilites sochega jaise ki :-
+
+player ke pass :-
+
+9 eet ka
+
+2 chidi
+
+5 eet
+
+K hukum jo ki 13 number ki h to sochega ki :-
+
+pool me 2+7 = 9 and 9 wala card bhi h to :-
+ek ghr bnega 9 wala jisme pool wala 2 and 7 and 9 ek sath wo kr skta h and apne pass jo uske pass 9 usse us ghr ko collect kr skta h lekin isme ek risk h :-
+
+agr wo 9 ko collect krta h apne card wale 9 se to niche pool me sirf Q bachega jo ki dikkat wali bat h agr pool me ek card bachta h next player k move k liye to wo isiliye ki :-
+
+jaise hi baaki players ko unke cards aayenge and usse next wale user k pass Q aaya to wo sheap lga skta h jiska value 50 numbers hota h and wo pool se wo Q le jayega . to firse us player k jodidar ko card fekna pdega and uske card pe bhi sheap lg gyi to risk bdhega loose ka .
+
+to wo kuch aur sochega :-
+
+to uske pass bachta h 9,2,5, kyoki K number wala h and ghr usse bn bhi nhi skta to. wo ab kuch aur sochega :-
+
+9 se cards ko collet nhi kr skta risk se to bchta h uske pass 2 aur 5
+
+pool me cards the 2,7,Q,9 and uske pass 2,5 jinse wo ghr bnane ki kosish krega:-
+
+5 se bhi kisi bhi pool ke card ke sath add hokr 9 nhi bn rha to bchta h uska 2
+
+to wo player apna 2 ko pool me rkhe 7 ke sath add attach krke bna dega 9
+
+means pool me 2,Q, and ek ghr jisme pool wala 9 , 7 and usne apne cards me se jo 2 daali wo.
+
+andr agr maan lo us player k pass 2 na hoti and kuch aur hota to use majburi me pool se wo combination ke cards ko collect krna hi pdta apne 9 se and pool me Q bach jata h fir risk h to hy wo bhi kya kr skta tha.
+
+and agr player k pass us 4 cards me double card hota koi bhi like 9,9,2,K ya kuch aur bhi to wo uska hi ghr ask krta and maan lo pool me ese hi cards pde hote jinse automatic ghar bn rha tha to wo apna ek 9 upper kr deta pool me pde cards ko ikkhtta krke ghr bnake unke uper apna ek 9 uper kr deta.
+
+kyoki jiske pass 9 ya 9 se bde 2 ya 2 se zyada cards hote h wo uper kr skta h and fir next player ko apna game chlna hoga ese.
+
+chalo maan lot ki usne 9 bna diya apni 2 se to pool me bche the ek ghr and 2 alg alg card :-
+
+9 ka ghar
+Q
+2
+and usne apna first move kr diya to jo card devident tha wo 4 cards next player ko dega jo uska jodidar hoga anticlockwise chlega na and than next player ko 4 card dega and than khudko 4 card lega and ese krke sabko 4-4 cards deta jayega jisse ki sabke pass 13-13 cards aa jayenge.
+
+ab kyoki card devidenter k pass to 12 cards rhenge kyoki usne ek card se kuch bhi apna play kr liya tha to ab sab apne apne cards dekh skte h and koi bhi kisi ko apne cards k baare me nhi btayega.
+
+ab next move aaya h tumhare friend ka to usko kuch krna pdega.
+
+ab wo kosish krega ki apna bhi ghr bna de taaki usse next player apna ghr na bna paaye kyoki sirf 2 hi ghar chal skte h ek time pe. next ghr tabhi bn skta jab tak koi ek ghr ko koi collect na kr le .
+
+ab maan lo ki devident k jodidar k pass Q aaye 2 and 10 aaya and other jo bhi uske pass honge wo aaye to wo kosish krega apna ghr bnane ki jo ki wo pool me pde 2 se and apne 10 se Q bna skta and ek Q pool me pda h and uske khud ke pass bhi 2 hy to wo sochega ki 1 Q bahar h bss 1 Q ka risk h and isiliye bhi wo ye ghr bnayega ki usse next player ko pool me koi bhi alg car na mile and next player ko kuch na milega card pool me pda hua to use apna koi bhi card fekna pdega apne move pe ek and fir devident ki bari aa jayegi.
+
+chalo maan lete h ki usne Q bna di and pool me 9 , Q ke 2 ghar h and koi bhi card nhi h to next player apna kosish krega ki apne numbers wale cards ko safe rkhe and kuch esa fek de jo usse next player jo ki devident tha wo uske card se koi jodi ya uska solution na kre esa kuch wo fekne ka try kre and number wala card bhi nhi fekna to wo sabse pehle dekhega ki 
+
+uske pass kya koi esa card h jo multiple aaya ho and wo hi same number ka card uske pass number wala bhi ho means maan lo ki uske pass 4 ka eet , 4 ka hukum dono h to wo 4 ka eet ko fek skta h kyoki 4 ka number wala bhi uske pass h to usse next player us 4 ko 4 wale number card se nhi collect sirf without number wale se kha skta agr uske pass 4 hogi to koi ya us 4 ko devident apne jodidar ke Q me daal skta agr uske pass 8 hui to.
+
+ab maan lo usne 4 wala card fek diya 
+
+ab devident ki baari aayegi ab devident dekhega ki uske dost ka ghr h Q and maan lo ek Q devident k pass hy to ab wo sochega ki ek Q pool me pda h ek Q uske khud ke pass h and ek Q uske jodidar k pass h kyoki usne ghar bnaya h . lekin usko ye nhi pta hoga ki uske jodidar k pass double Q kyoki ghar bnaya means ek Q hy.
+
+ab maan lo ki devident k pass 8 hy and wo 4 jo pool me aaya tha usko 4 +8 krke Q me daal deta h
+
+and sath hi devident ko option aayega ki wo shamil h dost ke ghar me ya dost ka ghr h isiliye usme bs toda h lekin shamil option tabhi usko milega jab uske pass Q hoga wrna nhi milega use option isse devident ka opponent andaza lga lega ki uske pass jo Q wala uska ghr hy wo full ghr h ya nhi.
+
+ab kyoki devident k pass Q h to wo shamil bolega and next baari aayegi and upponent k pass agr aur double ya triple  9 h to wo kosish krega ki card na feke and apne ghr k uper hi 9 kr de lekin uper tab tak hi kr skta jab card uske pass double ya usse zyada ho kyoki ek card rhega to use apna ghr usse collect bhi to krna h na to wo upper krega and apna ghr isliye nhi kha skta ki 
+
+pool me 9 and Q ka ghr h bss koi card bhi nhi agr 9 wala ghr ko collect kra to usse next player Q ki sheap lga dega
+
+to wo ya to card fek skta h koi aur ya 9 ke uper kr skta 
+
+chalo maan lete h ki uske pass aur multiple 9 h to wo uper kr deta h 9 wale ghr pe
+
+firs devident ka jodidar bhi uper kr dega ek Q taki wo apne jodidar ko bta ske ki un dono k pass hi h all Q and unka ghr full hy and ab wo us Q ke ghr me numbers wale cards ko bhi daal ske pools me jo cards aayega unka solution krke.
+
+ab in devident ko pta h ki unka full h Q to wo msti se number wale cards ko Q me add krte jayenge pool ke cards ko solve krke.
+
+dhyan ye dena hy ki koi bhi apna number wala card pool me fekne ki jgah usse collect krne ki kosish kre ya fir un numbers wale cards ko apne full ghr me chadha ske .
+
+and ghr full nhi h dono ka to wo risk se ghr me numbers ko chadhayenge is trah ki maan lo 2 ghar chal rhe pool me and dono hi full nhi h means sheap h unke opponent pe to unko guess krna hoga ki unka kitna card bahr h ghr ka agr ek card bahr h to wo kiske pass ho skta h ese and 2 card bahr h to kya wo dono kisi ek k pass h ya dono wo card dono opponent k pass h ese.
+
+fir moka paate hi ghar ko collect krna hoga taki sheap bhi na lge.
+
+one more thing agr pool me koi card aaya maan lo 8 aaya without number wala to ab kisi player ki baari h and uske ghr bhi full nhi h and uske pass double 8 hay jinme se ek number wala h to wo 8 ko apne number wale se collect kr lega only jab koi sheap na lge yaa fir sooki bachane ki kosish ho rhi ho sheap ka risk leke. ab ye sooki kya h niche btaunga .
+
+chalo maan lete h game ka end chal rha ab usme pool me kuch number wale cards pde h to jo sbse last me collect krega kuch bhi ya ghr bhi ya kuch bhi to wo sare cards uske honge isiliye full ghr ko sbse last me collect krne ki kosish krni h agr esi situation na aaye jisse ki player ke aur numbers wale cards pool me feken na pd rhe ho ya kuch bhi.
+
+ab ye sooki kya h :-
+
+dono parties apne aur apne jodidar k sare collected numbers ko counting add krengi jiske number agr 20 se km rhe 
+
+jaise ki maan lo 18 hi reh gye to wo party loose ho jayegi.
+
+and agr maan lo total number 18 huye lekin eet ka 10 bhi h to unki sooki bach jayegi and loose na honge fir kya hoga wo niche btaunga .
+
+yaad rkhna all A ka value 1-1 number hota hy.
+
+
+
+ab maan lete h sooki na huyi to game aage kaise bdhega :-
+
+maan lo ki ek sheap aur lga di thi devident walo ne and opponent walo ne 2 sheap lgayi ho to unke total numbers dono teams k ese the :-
+
+devident team 58 number + 0 sheap:- 58*2+0= 116
+opponet team ke 100-58 = 42 numbers honge + 1 seap inki ho:- 42*2+50=134
+kyoki 1 sheap se ek sheap cancel ho gyi na.
+
+to ab oppent k zyada ho gye to 134-116=18 

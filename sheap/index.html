@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sheap — 2v2 Card Game | Carder24</title>
+  <style>
+    :root {
+      --felt-1: #145a36;
+      --felt-2: #0c3d24;
+      --felt-3: #062113;
+      --gold: #f5c451;
+      --gold-soft: rgba(245, 196, 81, 0.16);
+      --gold-glow: rgba(245, 196, 81, 0.45);
+      --team-a: #34d399;
+      --team-b: #fb7185;
+      --text-main: #f8fafc;
+      --text-muted: #b7d7c5;
+      --suit-red: #dc2626;
+      --suit-black: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    @media print {
+      html, body {
+        display: none !important;
+      }
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 45%, var(--felt-1) 0%, var(--felt-2) 60%, var(--felt-3) 100%);
+      color: var(--text-main);
+      height: 100dvh;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Privacy Blackout Curtain (triggered on blur / tab switch / PrintScreen) */
+    .privacy-curtain {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: #000000;
+      color: #64748b;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 24px;
+    }
+
+    .privacy-curtain.active {
+      display: flex;
+    }
+
+    /* Compulsory Rotate Prompt on Portrait Mobile */
+    .rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 45%, var(--felt-1) 0%, var(--felt-3) 100%);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 16px;
+    }
+
+    .rotate-phone-icon {
+      width: 62px;
+      height: 104px;
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.28);
+      animation: rotateHint 2.1s ease-in-out infinite;
+    }
+
+    .rotate-phone-icon::after {
+      content: '♠ ♥';
+      color: var(--gold);
+      font-size: 0.95rem;
+      letter-spacing: 2px;
+    }
+
+    @keyframes rotateHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 7px 14px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-link {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .brand-link:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .hud-title {
+      font-family: Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .score-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      white-space: nowrap;
+    }
+
+    .score-pill.suit-pill {
+      border-color: rgba(245, 196, 81, 0.45);
+      color: var(--gold);
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f8cf65, #df9e1f);
+      color: #1c1303;
+      font-weight: 700;
+    }
+
+    .btn-ghost {
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--text-muted);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    /* Main 2v2 Arena */
+    .arena {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 4px 12px 10px;
+      display: grid;
+      grid-template-columns: 148px 1fr 148px;
+      grid-template-rows: 78px 1fr 175px;
+      grid-template-areas:
+        ".      north  ."
+        "west   pool   east"
+        "west   south  east";
+      gap: 8px;
+      position: relative;
+    }
+
+    .seat-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .seat-box.active-turn {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(245, 196, 81, 0.35);
+    }
+
+    .seat-north { grid-area: north; }
+    .seat-east  { grid-area: east; }
+    .seat-west  { grid-area: west; }
+    .seat-south {
+      grid-area: south;
+      justify-content: flex-end;
+      padding: 6px 10px;
+    }
+
+    .seat-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .team-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .team-a { background: var(--team-a); }
+    .team-b { background: var(--team-b); }
+
+    .dealer-tag {
+      font-size: 0.64rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid rgba(245, 196, 81, 0.4);
+    }
+
+    .ai-backs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 2px;
+      max-width: 132px;
+    }
+
+    .seat-north .ai-backs {
+      max-width: 420px;
+      flex-wrap: nowrap;
+    }
+
+    .mini-back {
+      width: 18px;
+      height: 26px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #1d3557, #0f172a);
+      border: 1.2px solid #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .seat-north .mini-back + .mini-back {
+      margin-left: -6px;
+    }
+
+    /* Center Table Pool */
+    .pool-zone {
+      grid-area: pool;
+      background: rgba(4, 24, 15, 0.35);
+      border: 1.5px solid rgba(245, 196, 81, 0.22);
+      border-radius: 22px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .pool-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .pool-contents {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 4px;
+    }
+
+    .ghar-box {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1.5px solid rgba(245, 196, 81, 0.45);
+      border-radius: 14px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ghar-box.team-a-border { border-color: rgba(52, 211, 153, 0.65); }
+    .ghar-box.team-b-border { border-color: rgba(251, 113, 133, 0.65); }
+
+    .ghar-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ghar-cards-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .ghar-cards-row .play-card + .play-card {
+      margin-left: -28px;
+    }
+
+    .loose-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .play-card {
+      width: 54px;
+      height: 78px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36);
+      padding: 4px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .play-card.red { color: var(--suit-red); }
+    .play-card.black { color: var(--suit-black); }
+
+    .play-card.closed-card {
+      background: linear-gradient(135deg, #1d3557, #0f172a);
+      border: 2px solid #ffffff;
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      font-size: 1.1rem;
+    }
+
+    .play-card.point-card {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4), 0 5px 12px rgba(0, 0, 0, 0.36);
+    }
+
+    .card-pt-badge {
+      position: absolute;
+      bottom: 3px;
+      right: 4px;
+      font-size: 0.6rem;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .card-corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 18px;
+      font-weight: 800;
+      font-size: 0.84rem;
+      line-height: 1;
+    }
+
+    .card-mid {
+      align-self: center;
+      font-size: 1.45rem;
+      line-height: 1;
+    }
+
+    /* Human Hand & Action Bar */
+    .human-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-height: 32px;
+      margin-bottom: 4px;
+    }
+
+    .action-chip {
+      padding: 5px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 196, 81, 0.55);
+      background: rgba(6, 33, 19, 0.92);
+      color: var(--gold);
+      cursor: pointer;
+    }
+
+    .action-chip:hover {
+      background: var(--gold);
+      color: #1c1303;
+    }
+
+    .action-chip.sheap-chip {
+      background: linear-gradient(135deg, #f8cf65, #df9e1f);
+      color: #1c1303;
+      box-shadow: 0 0 14px var(--gold-glow);
+    }
+
+    .human-hand {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      max-width: 100%;
+      padding: 6px 4px 2px;
+    }
+
+    .human-hand .play-card {
+      width: 60px;
+      height: 86px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .human-hand .play-card:hover {
+      transform: translateY(-6px);
+    }
+
+    .human-hand .play-card.selected {
+      transform: translateY(-10px);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 18px var(--gold-glow);
+    }
+
+    /* Modals (Suit Pick / Bid / Round Summary) */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #0e3d25 0%, #072415 100%);
+      border: 1.5px solid rgba(245, 196, 81, 0.45);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .modal-box h2 {
+      font-family: Georgia, serif;
+      font-size: 1.3rem;
+      color: var(--gold);
+    }
+
+    .suit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .suit-btn {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .suit-btn:hover {
+      border-color: var(--gold);
+      background: rgba(245, 196, 81, 0.14);
+    }
+
+    .bid-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    .summary-table th,
+    .summary-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: center;
+    }
+
+    .summary-table th {
+      color: var(--gold);
+    }
+
+    @media (max-height: 540px) and (orientation: landscape) {
+      .hud-bar { padding: 4px 10px 2px; gap: 5px; }
+      .hud-title { font-size: 0.96rem; }
+      .score-pill { font-size: 0.68rem; padding: 3px 8px; }
+      .btn { padding: 4px 9px; font-size: 0.72rem; }
+      .arena {
+        grid-template-columns: 112px 1fr 112px;
+        grid-template-rows: 52px 1fr 118px;
+        gap: 5px;
+        padding: 2px 8px 6px;
+      }
+      .play-card { width: 42px; height: 60px; padding: 3px; }
+      .card-corner { font-size: 0.7rem; }
+      .card-mid { font-size: 1.1rem; }
+      .human-hand .play-card { width: 46px; height: 66px; }
+      .seat-meta { font-size: 0.66rem; }
+      .mini-back { width: 13px; height: 19px; }
+      .human-actions { min-height: 26px; margin-bottom: 2px; }
+      .action-chip { padding: 3px 8px; font-size: 0.68rem; }
+    }
+
+    @media (max-width: 900px) and (orientation: portrait) {
+      .rotate-overlay { display: flex; }
+      .hud-bar, .arena, .modal { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Privacy Blackout Curtain -->
+  <div class="privacy-curtain" id="privacy-curtain">
+    <h2>🔒 Screen Protected</h2>
+    <p>Return to the active game window to continue playing.</p>
+  </div>
+
+  <!-- Compulsory Landscape Lock for Mobile Portrait -->
+  <div class="rotate-overlay" id="rotate-overlay" role="alert">
+    <div class="rotate-phone-icon" aria-hidden="true"></div>
+    <h2>Rotate Your Phone</h2>
+    <p style="color: var(--text-muted); max-width: 280px; font-size: 0.92rem;">
+      Sheap 2v2 table requires Landscape mode.
+    </p>
+    <button id="btn-rotate-lock" class="btn btn-gold" type="button">↻ Rotate to Landscape</button>
+  </div>
+
+  <!-- Top Scoreboard HUD -->
+  <header class="hud-bar">
+    <div class="hud-group">
+      <a class="brand-link" href="../">← Games</a>
+      <h1 class="hud-title">Sheap (2v2)</h1>
+      <span class="score-pill suit-pill" id="hud-suit">Suit: —</span>
+      <span class="score-pill" id="hud-lead">Match Lead: Even</span>
+    </div>
+
+    <div class="hud-group">
+      <span class="score-pill" id="hud-sheaps">Sheaps • A: 0 | B: 0</span>
+      <span class="score-pill" id="hud-captured">Captured • A: 0 | B: 0</span>
+      <button id="btn-new-match" class="btn btn-ghost" type="button">↻ New Match</button>
+    </div>
+  </header>
+
+  <!-- 2v2 Card Table -->
+  <main class="arena">
+    <!-- Partner (North, opposite You) -->
+    <section class="seat-box seat-north" id="seat-box-2">
+      <div class="seat-meta">
+        <span class="team-dot team-a"></span>
+        <span>Partner (Team A)</span>
+        <span class="dealer-tag hidden" id="dealer-tag-2">DEALER</span>
+        <span id="count-2">0</span>
+      </div>
+      <div class="ai-backs" id="backs-2"></div>
+    </section>
+
+    <!-- Opponent 2 (West) -->
+    <section class="seat-box seat-west" id="seat-box-3">
+      <div class="seat-meta">
+        <span class="team-dot team-b"></span>
+        <span>West (Team B)</span>
+        <span class="dealer-tag hidden" id="dealer-tag-3">DEALER</span>
+        <span id="count-3">0</span>
+      </div>
+      <div class="ai-backs" id="backs-3"></div>
+    </section>
+
+    <!-- Center Pool -->
+    <section class="pool-zone">
+      <div class="pool-banner">
+        <span id="pool-status">Choose Number Suit to begin!</span>
+        <span id="pool-last-action"></span>
+      </div>
+
+      <div class="pool-contents" id="pool-contents">
+        <!-- Ghars + Loose Cards rendered by JS -->
+      </div>
+
+      <!-- Dealer Deal Style Controls (when Human is Dealer & opening deal needed) -->
+      <div class="bid-row hidden" id="dealer-deal-controls">
+        <span style="font-size:0.78rem; color:var(--text-muted);">Deal 4 to East + 4 to Pool:</span>
+        <button class="btn btn-gold deal-mode-btn" data-mode="1" type="button">1-by-1</button>
+        <button class="btn btn-gold deal-mode-btn" data-mode="2" type="button">2-by-2</button>
+        <button class="btn btn-gold deal-mode-btn" data-mode="4" type="button">4-at-once</button>
+      </div>
+    </section>
+
+    <!-- Opponent 1 (East) -->
+    <section class="seat-box seat-east" id="seat-box-1">
+      <div class="seat-meta">
+        <span class="team-dot team-b"></span>
+        <span>East (Team B)</span>
+        <span class="dealer-tag hidden" id="dealer-tag-1">DEALER</span>
+        <span id="count-1">0</span>
+      </div>
+      <div class="ai-backs" id="backs-1"></div>
+    </section>
+
+    <!-- You (South) -->
+    <section class="seat-box seat-south" id="seat-box-0">
+      <div class="human-actions" id="human-actions"></div>
+      <div class="human-hand" id="human-hand"></div>
+      <div class="seat-meta">
+        <span class="team-dot team-a"></span>
+        <span>You (Team A)</span>
+        <span class="dealer-tag hidden" id="dealer-tag-0">DEALER</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Setup / Suit Selection / J-Draw Modal -->
+  <div class="modal" id="setup-modal">
+    <div class="modal-box">
+      <h2>Sheap — Select Number Suit</h2>
+      <p style="font-size:0.84rem; color:var(--text-muted);">
+        Total = 100 pts (Suit 1–13 + 4 Aces = 1 each + 10♦ = 6 pts; if Eet selected, 10♠ = 6 pts).
+      </p>
+      <div class="suit-grid" id="suit-grid">
+        <button class="suit-btn" data-suit="spades" type="button">♠ Hukum (Spades)</button>
+        <button class="suit-btn" data-suit="hearts" type="button" style="color:#fca5a5;">♥ Paan (Hearts)</button>
+        <button class="suit-btn" data-suit="clubs" type="button">♣ Chidi (Clubs)</button>
+        <button class="suit-btn" data-suit="diamonds" type="button" style="color:#fca5a5;">♦ Eet (Diamonds)</button>
+      </div>
+      <div id="j-draw-status" class="hidden" style="font-size:0.88rem; color:var(--gold);"></div>
+    </div>
+  </div>
+
+  <!-- Human Bid Modal (Ask Ghar 9..13 while pool is closed) -->
+  <div class="modal hidden" id="bid-modal">
+    <div class="modal-box">
+      <h2>Ask Your Ghar (9 to K)</h2>
+      <p style="font-size:0.84rem; color:var(--text-muted);">
+        Pool cards are closed! Pick a card value (≥ 9) from your 4 cards to ask for your Ghar.
+      </p>
+      <div class="bid-row" id="bid-hand-preview"></div>
+      <div class="bid-row" id="bid-buttons"></div>
+    </div>
+  </div>
+
+  <!-- Round / Match Result Modal -->
+  <div class="modal hidden" id="summary-modal">
+    <div class="modal-box">
+      <h2 id="summary-title">Round Summary</h2>
+      <table class="summary-table" id="summary-table"></table>
+      <p id="summary-note" style="font-size:0.85rem; color:var(--gold);"></p>
+      <button id="btn-next-round" class="btn btn-gold" type="button">Next Round</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SUITS = [
+        { id: 'spades', symbol: '♠', name: 'Hukum', color: 'black' },
+        { id: 'hearts', symbol: '♥', name: 'Paan', color: 'red' },
+        { id: 'diamonds', symbol: '♦', name: 'Eet', color: 'red' },
+        { id: 'clubs', symbol: '♣', name: 'Chidi', color: 'black' },
+      ];
+
+      const RANKS = [
+        { rank: 'A', value: 1 },
+        { rank: '2', value: 2 },
+        { rank: '3', value: 3 },
+        { rank: '4', value: 4 },
+        { rank: '5', value: 5 },
+        { rank: '6', value: 6 },
+        { rank: '7', value: 7 },
+        { rank: '8', value: 8 },
+        { rank: '9', value: 9 },
+        { rank: '10', value: 10 },
+        { rank: 'J', value: 11 },
+        { rank: 'Q', value: 12 },
+        { rank: 'K', value: 13 },
+      ];
+
+      const SEAT_NAMES = ['You', 'East', 'Partner', 'West'];
+      function teamOf(seat) { return seat % 2 === 0 ? 'A' : 'B'; }
+      function nextSeat(seat) { return (seat + 1) % 4; }
+
+      function secureUnit() {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return buf[0] / 4294967296;
+        }
+        return Math.random();
+      }
+
+      function createDeck() {
+        const deck = [];
+        for (const s of SUITS) {
+          for (const r of RANKS) {
+            deck.push({
+              id: `${r.rank}-${s.id}`,
+              rank: r.rank,
+              value: r.value,
+              suit: s.id,
+              symbol: s.symbol,
+              color: s.color,
+            });
+          }
+        }
+        return deck;
+      }
+
+      function shuffle(items) {
+        const copy = [...items];
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(secureUnit() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+          }
+        }
+        return copy;
+      }
+
+      function getCardPoints(card, pointSuit) {
+        if (card.suit === pointSuit) return card.value;
+        if (card.rank === 'A') return 1;
+        if (pointSuit === 'diamonds') {
+          if (card.suit === 'spades' && card.rank === '10') return 6;
+        } else {
+          if (card.suit === 'diamonds' && card.rank === '10') return 6;
+        }
+        return 0;
+      }
+
+      function isSpecialTen(card, pointSuit) {
+        return pointSuit === 'diamonds'
+          ? card.suit === 'spades' && card.rank === '10'
+          : card.suit === 'diamonds' && card.rank === '10';
+      }
+
+      function sumPoints(cards, pointSuit) {
+        let total = 0;
+        for (const c of cards) total += getCardPoints(c, pointSuit);
+        return total;
+      }
+
+      function findSubsetsSummingTo(cards, target) {
+        const results = [];
+        function dfs(idx, sum, picked) {
+          if (sum === target && picked.length > 0) {
+            results.push([...picked]);
+            return;
+          }
+          if (sum >= target || idx >= cards.length) return;
+          picked.push(idx);
+          dfs(idx + 1, sum + cards[idx].value, picked);
+          picked.pop();
+          dfs(idx + 1, sum, picked);
+        }
+        dfs(0, 0, []);
+        return results;
+      }
+
+      function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+        const subsets = findSubsetsSummingTo(loosePool, target);
+        if (subsets.length === 0) return [];
+        const maskMap = new Map();
+        for (const sub of subsets) {
+          let mask = 0;
+          let pts = 0;
+          for (const idx of sub) {
+            mask |= 1 << idx;
+            pts += getCardPoints(loosePool[idx], pointSuit);
+          }
+          if (!maskMap.has(mask)) {
+            maskMap.set(mask, { mask, indices: sub, count: sub.length, pts });
+          }
+        }
+        const items = [...maskMap.values()];
+        let bestScore = -1;
+        let bestIndices = [];
+        function search(i, usedMask, accIndices, accCount, accPts) {
+          const score = accPts * 100 + accCount;
+          if (score > bestScore && accCount > 0) {
+            bestScore = score;
+            bestIndices = [...accIndices];
+          }
+          for (let k = i; k < items.length; k++) {
+            if ((usedMask & items[k].mask) === 0) {
+              search(
+                k + 1,
+                usedMask | items[k].mask,
+                accIndices.concat(items[k].indices),
+                accCount + items[k].count,
+                accPts + items[k].pts
+              );
+            }
+          }
+        }
+        search(0, 0, [], 0, 0);
+        return bestIndices.sort((a, b) => a - b);
+      }
+
+      function isLastTurn(rs) {
+        if (!rs.openingMoveDone) return false;
+        return rs.hands[0].length + rs.hands[1].length + rs.hands[2].length + rs.hands[3].length === 1;
+      }
+
+      function getLegalMoves(rs, seat) {
+        const hand = rs.hands[seat];
+        const loose = rs.poolLoose;
+        const ghars = rs.ghars;
+        const team = teamOf(seat);
+        const ps = rs.pointSuit;
+        const isOpening = !rs.openingMoveDone;
+        const bidVal = rs.bidValue;
+        const moves = [];
+
+        const countByValue = {};
+        for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
+
+        for (let hi = 0; hi < hand.length; hi++) {
+          const hc = hand[hi];
+
+          if (isOpening) {
+            if (hc.value === bidVal) {
+              const looseCap = findBestDisjointCapturePartition(loose, bidVal, ps);
+              if (looseCap.length > 0) {
+                moves.push({
+                  type: 'capture',
+                  handIndex: hi,
+                  handCard: hc,
+                  capturedLooseIndices: looseCap,
+                  capturedGharIds: [],
+                  isSheap: looseCap.length === loose.length && ghars.length === 0 && !isLastTurn(rs),
+                });
+              }
+              if (countByValue[bidVal] >= 2 && looseCap.length > 0) {
+                moves.push({
+                  type: 'build_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharValue: bidVal,
+                  usedLooseIndices: looseCap,
+                  isUpar: true,
+                });
+              }
+              if (looseCap.length === 0) {
+                moves.push({ type: 'throw', handIndex: hi, handCard: hc });
+              }
+            } else {
+              const needed = bidVal - hc.value;
+              if (needed > 0 && countByValue[bidVal] >= 1) {
+                const subsets = findSubsetsSummingTo(loose, needed);
+                const seen = new Set();
+                for (const sub of subsets) {
+                  const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+                  if (seen.has(mask)) continue;
+                  seen.add(mask);
+                  const rem = loose.map((c, idx) => ({ c, idx })).filter((x) => !sub.includes(x.idx));
+                  const extra = findBestDisjointCapturePartition(rem.map((x) => x.c), bidVal, ps);
+                  const extraIdx = extra.map((li) => rem[li].idx);
+                  moves.push({
+                    type: 'build_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharValue: bidVal,
+                    usedLooseIndices: [...sub, ...extraIdx].sort((a, b) => a - b),
+                    isUpar: false,
+                  });
+                }
+              }
+            }
+            continue;
+          }
+
+          const looseCap = findBestDisjointCapturePartition(loose, hc.value, ps);
+          const matchingGhars = ghars.filter((g) => g.value === hc.value);
+
+          if (looseCap.length > 0 || matchingGhars.length > 0) {
+            const gIds = matchingGhars.map((g) => g.id);
+            const clears = looseCap.length === loose.length && gIds.length === ghars.length;
+            moves.push({
+              type: 'capture',
+              handIndex: hi,
+              handCard: hc,
+              capturedLooseIndices: looseCap,
+              capturedGharIds: gIds,
+              isSheap: clears && !isLastTurn(rs),
+            });
+            if (looseCap.length > 0 && matchingGhars.some((g) => g.ownerTeam === team)) {
+              moves.push({
+                type: 'capture',
+                handIndex: hi,
+                handCard: hc,
+                capturedLooseIndices: looseCap,
+                capturedGharIds: [],
+                isSheap: false,
+              });
+            }
+          }
+
+          if (ghars.length < 2) {
+            for (let target = 9; target <= 13; target++) {
+              const copies = countByValue[target] || 0;
+              if (hc.value === target) {
+                if (copies >= 2 && looseCap.length > 0 && !ghars.some((g) => g.value === target)) {
+                  moves.push({
+                    type: 'build_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharValue: target,
+                    usedLooseIndices: looseCap,
+                    isUpar: true,
+                  });
+                }
+              } else if (copies >= 1 && !ghars.some((g) => g.value === target)) {
+                const needed = target - hc.value;
+                if (needed > 0) {
+                  const subsets = findSubsetsSummingTo(loose, needed);
+                  const seen = new Set();
+                  for (const sub of subsets) {
+                    const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+                    if (seen.has(mask)) continue;
+                    seen.add(mask);
+                    moves.push({
+                      type: 'build_ghar',
+                      handIndex: hi,
+                      handCard: hc,
+                      gharValue: target,
+                      usedLooseIndices: sub.sort((a, b) => a - b),
+                      isUpar: false,
+                    });
+                  }
+                }
+              }
+            }
+          }
+
+          for (const g of ghars) {
+            if (hc.value === g.value && countByValue[g.value] >= 2) {
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: [],
+                mode: 'upar',
+                newTargetValue: g.value,
+              });
+            }
+            if (hc.value < g.value && g.ownerTeam === team) {
+              const needed = g.value - hc.value;
+              const subsets = findSubsetsSummingTo(loose, needed);
+              const seen = new Set();
+              for (const sub of subsets) {
+                const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+                if (seen.has(mask)) continue;
+                seen.add(mask);
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: sub.sort((a, b) => a - b),
+                  mode: 'toda',
+                  newTargetValue: g.value,
+                });
+                if (countByValue[g.value] >= 1) {
+                  moves.push({
+                    type: 'add_to_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharId: g.id,
+                    usedLooseIndices: sub.sort((a, b) => a - b),
+                    mode: 'shamil',
+                    newTargetValue: g.value,
+                  });
+                }
+              }
+            }
+            if (!g.isPakka) {
+              const combined = g.value + hc.value;
+              if (combined >= 9 && combined <= 13 && combined > g.value && countByValue[combined] >= 1) {
+                if (!ghars.some((o) => o.id !== g.id && o.value === combined)) {
+                  moves.push({
+                    type: 'add_to_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharId: g.id,
+                    usedLooseIndices: [],
+                    mode: 'upgrade',
+                    newTargetValue: combined,
+                  });
+                }
+              }
+            }
+          }
+
+          moves.push({ type: 'throw', handIndex: hi, handCard: hc });
+        }
+
+        if (moves.length === 0 && hand.length > 0) {
+          moves.push({ type: 'throw', handIndex: 0, handCard: hand[0] });
+        }
+        return moves;
+      }
+
+      function dealRemainingCards(rs) {
+        let ptr = 0;
+        const order = [nextSeat(rs.bidder), nextSeat(nextSeat(rs.bidder)), rs.dealer, rs.bidder];
+        for (let cycle = 0; cycle < 3; cycle++) {
+          for (const seat of order) {
+            if (cycle === 2 && seat === rs.bidder) continue;
+            for (let k = 0; k < 4; k++) {
+              rs.hands[seat].push(rs.deck[ptr++]);
+            }
+          }
+        }
+        rs.deck = rs.deck.slice(ptr);
+        rs.openingMoveDone = true;
+      }
+
+      function applyMove(rs, seat, move) {
+        const hand = rs.hands[seat];
+        const team = teamOf(seat);
+        const [played] = hand.splice(move.handIndex, 1);
+        const event = { seat, team, type: move.type, card: played, isSheap: false };
+
+        if (move.type === 'capture') {
+          const capturedCards = [played];
+          const capSet = new Set(move.capturedLooseIndices);
+          const remLoose = [];
+          rs.poolLoose.forEach((c, idx) => {
+            if (capSet.has(idx)) capturedCards.push(c);
+            else remLoose.push(c);
+          });
+          rs.poolLoose = remLoose;
+
+          const gSet = new Set(move.capturedGharIds);
+          const remGhars = [];
+          for (const g of rs.ghars) {
+            if (gSet.has(g.id)) capturedCards.push(...g.cards);
+            else remGhars.push(g);
+          }
+          rs.ghars = remGhars;
+
+          rs.captured[team].push(...capturedCards);
+          rs.lastCaptureTeam = team;
+          if (move.isSheap && rs.poolLoose.length === 0 && rs.ghars.length === 0) {
+            rs.sheaps[team] += 1;
+            event.isSheap = true;
+          }
+          event.capturedCount = capturedCards.length;
+        } else if (move.type === 'build_ghar') {
+          const gCards = [played];
+          const usedSet = new Set(move.usedLooseIndices);
+          const remLoose = [];
+          rs.poolLoose.forEach((c, idx) => {
+            if (usedSet.has(idx)) gCards.push(c);
+            else remLoose.push(c);
+          });
+          rs.poolLoose = remLoose;
+          rs.ghars.push({
+            id: rs.nextGharId++,
+            value: move.gharValue,
+            cards: gCards,
+            ownerTeam: team,
+            isPakka: Boolean(move.isUpar),
+            hasShamil: false,
+          });
+          event.gharValue = move.gharValue;
+          event.isUpar = Boolean(move.isUpar);
+        } else if (move.type === 'add_to_ghar') {
+          const ghar = rs.ghars.find((g) => g.id === move.gharId);
+          const usedSet = new Set(move.usedLooseIndices);
+          const added = [played];
+          const remLoose = [];
+          rs.poolLoose.forEach((c, idx) => {
+            if (usedSet.has(idx)) added.push(c);
+            else remLoose.push(c);
+          });
+          rs.poolLoose = remLoose;
+          ghar.cards.push(...added);
+          if (move.mode === 'upar' || move.mode === 'shamil') {
+            ghar.isPakka = true;
+            if (move.mode === 'shamil') ghar.hasShamil = true;
+          }
+          if (move.mode === 'upgrade') {
+            ghar.value = move.newTargetValue;
+            ghar.ownerTeam = team;
+            ghar.isPakka = false;
+          }
+          event.mode = move.mode;
+          event.gharValue = ghar.value;
+        } else {
+          rs.poolLoose.push(played);
+        }
+
+        if (!rs.openingMoveDone) dealRemainingCards(rs);
+        rs.turn = nextSeat(seat);
+
+        const totalLeft =
+          rs.hands[0].length + rs.hands[1].length + rs.hands[2].length + rs.hands[3].length;
+        if (totalLeft === 0) {
+          const sweepTeam = rs.lastCaptureTeam || teamOf(rs.dealer);
+          if (rs.poolLoose.length > 0) {
+            rs.captured[sweepTeam].push(...rs.poolLoose);
+            rs.poolLoose = [];
+          }
+          for (const g of rs.ghars) rs.captured[sweepTeam].push(...g.cards);
+          rs.ghars = [];
+          rs.roundOver = true;
+        }
+        return event;
+      }
+
+      function chooseAIBid(hand, ps) {
+        const candidates = hand.filter((c) => c.value >= 9);
+        const counts = {};
+        for (const c of hand) counts[c.value] = (counts[c.value] || 0) + 1;
+        let best = candidates[0];
+        let bestScore = -Infinity;
+        for (const c of candidates) {
+          const score = (counts[c.value] || 1) * 30 - getCardPoints(c, ps) * 4 + c.value * 0.2;
+          if (score > bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+        return best.value;
+      }
+
+      function chooseAIMove(rs, seat) {
+        const moves = getLegalMoves(rs, seat);
+        if (moves.length <= 1) return moves[0];
+        const team = teamOf(seat);
+        const ps = rs.pointSuit;
+        const hand = rs.hands[seat];
+        const loose = rs.poolLoose;
+        const ghars = rs.ghars;
+        const countByValue = {};
+        for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
+
+        const knownCountByValue = { ...countByValue };
+        for (const c of loose) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+        for (const g of ghars) for (const c of g.cards) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+        for (const c of rs.captured.A) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+        for (const c of rs.captured.B) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+
+        let best = moves[0];
+        let bestScore = -Infinity;
+        for (const m of moves) {
+          let score = 0;
+          const hc = m.handCard;
+          const hcPts = getCardPoints(hc, ps);
+
+          if (m.type === 'capture') {
+            let capPts = hcPts;
+            for (const li of m.capturedLooseIndices) capPts += getCardPoints(loose[li], ps);
+            for (const gid of m.capturedGharIds) {
+              const g = ghars.find((x) => x.id === gid);
+              if (g) capPts += sumPoints(g.cards, ps);
+            }
+            if (m.isSheap) score += 500;
+            score += capPts * 6 + m.capturedLooseIndices.length * 2;
+            const remLoose = loose.length - m.capturedLooseIndices.length;
+            const remGhars = ghars.length - m.capturedGharIds.length;
+            if (remLoose === 1 && remGhars === 0 && !isLastTurn(rs)) score -= 95;
+            for (const gid of m.capturedGharIds) {
+              const g = ghars.find((x) => x.id === gid);
+              if (g && g.ownerTeam === team && g.isPakka && hand.length > 3 && !m.isSheap) score -= 60;
+              if (g && g.ownerTeam !== team) score += 45;
+            }
+          } else if (m.type === 'build_ghar') {
+            let poolPts = 0;
+            for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
+            score += 42 + poolPts * 4 + m.usedLooseIndices.length * 4 + (m.isUpar ? 28 : 0);
+          } else if (m.type === 'add_to_ghar') {
+            let loosePts = 0;
+            for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
+            const g = ghars.find((x) => x.id === m.gharId);
+            if (m.mode === 'shamil') score += 92 + (hcPts + loosePts) * 4;
+            else if (m.mode === 'upar') score += 80 + hcPts * 3;
+            else if (m.mode === 'toda') score += 55 + (hcPts + loosePts) * 4 + (g && g.isPakka ? 20 : 0);
+            else score += 65 + hcPts * 3;
+          } else {
+            const outside = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
+            score -= 40 + hcPts * 18;
+            if (isSpecialTen(hc, ps)) score -= 60;
+            if (hcPts === 0 && countByValue[hc.value] >= 2) score += 22;
+            if (loose.length === 0 && ghars.length === 0) {
+              score -= outside * 22;
+              if (outside === 0) score += 35;
+            } else {
+              score -= outside * 4;
+            }
+            if (ghars.some((g) => g.value === hc.value)) score -= 35;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            best = m;
+          }
+        }
+        return best;
+      }
+
+      function scoreRound(rs) {
+        const ps = rs.pointSuit;
+        const ptsA = sumPoints(rs.captured.A, ps);
+        const ptsB = sumPoints(rs.captured.B, ps);
+        const hasTenA = rs.captured.A.some((c) => isSpecialTen(c, ps));
+        const hasTenB = rs.captured.B.some((c) => isSpecialTen(c, ps));
+        const sookiA = ptsA < 20 && !hasTenA;
+        const sookiB = ptsB < 20 && !hasTenB;
+        const netA = Math.max(0, rs.sheaps.A - rs.sheaps.B);
+        const netB = Math.max(0, rs.sheaps.B - rs.sheaps.A);
+        const scoreA = ptsA * 2 + netA * 50;
+        const scoreB = ptsB * 2 + netB * 50;
+        const roundDeltaA = scoreA > scoreB ? scoreA - 100 : -(scoreB - 100);
+        return {
+          ptsA, ptsB,
+          sheapsA: rs.sheaps.A, sheapsB: rs.sheaps.B,
+          netA, netB, scoreA, scoreB,
+          sookiA, sookiB,
+          sookiSavedA: ptsA < 20 && hasTenA,
+          sookiSavedB: ptsB < 20 && hasTenB,
+          roundDeltaA,
+        };
+      }
+
+      // Match & UI State
+      const match = {
+        pointSuit: null,
+        leadA: 0, // Positive = Team A ahead; Negative = Team B ahead
+        roundNum: 1,
+        dealer: 0,
+        rs: null,
+        selectedHandIdx: null,
+        awaitingHumanDeal: false,
+        runId: 0,
+      };
+
+      const el = {
+        privacyCurtain: document.getElementById('privacy-curtain'),
+        hudSuit: document.getElementById('hud-suit'),
+        hudLead: document.getElementById('hud-lead'),
+        hudSheaps: document.getElementById('hud-sheaps'),
+        hudCaptured: document.getElementById('hud-captured'),
+        btnNewMatch: document.getElementById('btn-new-match'),
+        poolStatus: document.getElementById('pool-status'),
+        poolLastAction: document.getElementById('pool-last-action'),
+        poolContents: document.getElementById('pool-contents'),
+        dealerDealControls: document.getElementById('dealer-deal-controls'),
+        humanActions: document.getElementById('human-actions'),
+        humanHand: document.getElementById('human-hand'),
+        setupModal: document.getElementById('setup-modal'),
+        suitGrid: document.getElementById('suit-grid'),
+        jDrawStatus: document.getElementById('j-draw-status'),
+        bidModal: document.getElementById('bid-modal'),
+        bidHandPreview: document.getElementById('bid-hand-preview'),
+        bidButtons: document.getElementById('bid-buttons'),
+        summaryModal: document.getElementById('summary-modal'),
+        summaryTitle: document.getElementById('summary-title'),
+        summaryTable: document.getElementById('summary-table'),
+        summaryNote: document.getElementById('summary-note'),
+        btnNextRound: document.getElementById('btn-next-round'),
+      };
+
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+      function rankLabel(val) {
+        if (val === 1) return 'A';
+        if (val === 11) return 'J';
+        if (val === 12) return 'Q';
+        if (val === 13) return 'K';
+        return String(val);
+      }
+
+      function renderCardEl(card, closed = false) {
+        const div = document.createElement('div');
+        if (closed) {
+          div.className = 'play-card closed-card';
+          div.textContent = '✦';
+          return div;
+        }
+        const pts = match.pointSuit ? getCardPoints(card, match.pointSuit) : 0;
+        div.className = `play-card ${card.color}${pts > 0 ? ' point-card' : ''}`;
+        div.innerHTML = `
+          <div class="card-corner"><span>${card.rank}</span><span>${card.symbol}</span></div>
+          <div class="card-mid">${card.symbol}</div>
+          ${pts > 0 ? `<span class="card-pt-badge">${pts}</span>` : ''}
+        `;
+        return div;
+      }
+
+      function updateHUD() {
+        const suitObj = SUITS.find((s) => s.id === match.pointSuit);
+        el.hudSuit.textContent = suitObj
+          ? `Suit: ${suitObj.symbol} ${suitObj.name} (${suitObj.id === 'diamonds' ? '10♠=6' : '10♦=6'})`
+          : 'Suit: —';
+
+        if (match.leadA === 0) el.hudLead.textContent = `R${match.roundNum} • Lead: Even`;
+        else if (match.leadA > 0) el.hudLead.textContent = `R${match.roundNum} • Team A +${match.leadA}`;
+        else el.hudLead.textContent = `R${match.roundNum} • Team B +${Math.abs(match.leadA)}`;
+
+        if (match.rs) {
+          el.hudSheaps.textContent = `Sheaps • A: ${match.rs.sheaps.A} | B: ${match.rs.sheaps.B}`;
+          el.hudCaptured.textContent = `Captured • A: ${match.rs.captured.A.length} | B: ${match.rs.captured.B.length}`;
+        }
+      }
+
+      function renderTable() {
+        const rs = match.rs;
+        updateHUD();
+        if (!rs) return;
+
+        for (let s = 0; s < 4; s++) {
+          const box = document.getElementById(`seat-box-${s}`);
+          box.classList.toggle('active-turn', !rs.roundOver && !match.awaitingHumanDeal && rs.turn === s);
+          document.getElementById(`dealer-tag-${s}`).classList.toggle('hidden', rs.dealer !== s);
+          if (s > 0) {
+            const count = rs.hands[s].length;
+            document.getElementById(`count-${s}`).textContent = `${count} cards`;
+            const backs = document.getElementById(`backs-${s}`);
+            backs.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+              const b = document.createElement('div');
+              b.className = 'mini-back';
+              backs.appendChild(b);
+            }
+          }
+        }
+
+        // Pool rendering
+        el.poolContents.innerHTML = '';
+        for (const g of rs.ghars) {
+          const gBox = document.createElement('div');
+          gBox.className = `ghar-box ${g.ownerTeam === 'A' ? 'team-a-border' : 'team-b-border'}`;
+          const lbl = document.createElement('div');
+          lbl.className = 'ghar-label';
+          lbl.textContent = `🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam}${
+            g.hasShamil ? ' • FULL (Shamil)' : g.isPakka ? ' • FULL' : ''
+          }`;
+          const row = document.createElement('div');
+          row.className = 'ghar-cards-row';
+          for (const c of g.cards) row.appendChild(renderCardEl(c, false));
+          gBox.append(lbl, row);
+          el.poolContents.appendChild(gBox);
+        }
+
+        if (rs.poolLoose.length > 0) {
+          const looseRow = document.createElement('div');
+          looseRow.className = 'loose-row';
+          for (const c of rs.poolLoose) {
+            looseRow.appendChild(renderCardEl(c, !rs.poolOpen));
+          }
+          el.poolContents.appendChild(looseRow);
+        } else if (rs.ghars.length === 0) {
+          el.poolContents.innerHTML = '<span style="color:var(--text-muted); font-size:0.85rem;">Table is empty</span>';
+        }
+
+        // Human Hand
+        el.humanHand.innerHTML = '';
+        const myTurn = !rs.roundOver && !match.awaitingHumanDeal && rs.turn === 0 && rs.poolOpen;
+        const myHand = [...rs.hands[0]];
+        myHand.forEach((c, idx) => {
+          const cardEl = renderCardEl(c, false);
+          if (match.selectedHandIdx === idx) cardEl.classList.add('selected');
+          cardEl.addEventListener('click', () => {
+            if (!myTurn) return;
+            match.selectedHandIdx = idx;
+            renderTable();
+          });
+          el.humanHand.appendChild(cardEl);
+        });
+
+        renderHumanActions(myTurn);
+      }
+
+      function describeMove(m) {
+        const rs = match.rs;
+        const looseLabels = (idxs) => idxs.map((i) => `${rs.poolLoose[i].rank}${rs.poolLoose[i].symbol}`).join('+');
+        if (m.type === 'capture') {
+          const parts = [];
+          if (m.capturedLooseIndices.length > 0) parts.push(looseLabels(m.capturedLooseIndices));
+          if (m.capturedGharIds.length > 0) parts.push(`${m.capturedGharIds.length} Ghar`);
+          return m.isSheap
+            ? `⚡ SHEAP (+50)! Collect ${parts.join(' & ')}`
+            : `✓ Collect ${parts.join(' & ')}`;
+        }
+        if (m.type === 'build_ghar') {
+          return m.isUpar
+            ? `🏠 Build & Lock ${rankLabel(m.gharValue)} Ghar`
+            : `🏠 Build ${rankLabel(m.gharValue)} Ghar (+ ${looseLabels(m.usedLooseIndices)})`;
+        }
+        if (m.type === 'add_to_ghar') {
+          if (m.mode === 'shamil') return `🤝 Shamil in ${rankLabel(m.gharValue || m.newTargetValue)} Ghar (+ ${looseLabels(m.usedLooseIndices)})`;
+          if (m.mode === 'upar') return `⬆ Upar (Lock ${rankLabel(m.newTargetValue)} Ghar)`;
+          if (m.mode === 'upgrade') return `⬆ Upgrade Ghar → ${rankLabel(m.newTargetValue)}`;
+          return `➕ Toda in ${rankLabel(m.newTargetValue)} Ghar (${m.usedLooseIndices.length ? looseLabels(m.usedLooseIndices) : 'direct'})`;
+        }
+        return `↗ Throw ${m.handCard.rank}${m.handCard.symbol}`;
+      }
+
+      function renderHumanActions(myTurn) {
+        el.humanActions.innerHTML = '';
+        if (!myTurn) {
+          el.humanActions.innerHTML = match.awaitingHumanDeal
+            ? '<span style="font-size:0.78rem; color:var(--gold);">You are the Card Devider — choose deal style above!</span>'
+            : '';
+          return;
+        }
+        if (match.selectedHandIdx === null || match.selectedHandIdx >= match.rs.hands[0].length) {
+          el.humanActions.innerHTML =
+            '<span style="font-size:0.78rem; color:var(--gold);">Your turn — tap a card in your hand!</span>';
+          return;
+        }
+        const legal = getLegalMoves(match.rs, 0).filter((m) => m.handIndex === match.selectedHandIdx);
+        if (legal.length === 0) {
+          el.humanActions.innerHTML =
+            '<span style="font-size:0.78rem; color:#fca5a5;">Choose your called Ghar card or a valid builder!</span>';
+          return;
+        }
+        for (const m of legal) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `action-chip${m.isSheap ? ' sheap-chip' : ''}`;
+          btn.textContent = describeMove(m);
+          btn.addEventListener('click', () => executeHumanMove(m));
+          el.humanActions.appendChild(btn);
+        }
+      }
+
+      function formatEventToast(ev) {
+        const who = SEAT_NAMES[ev.seat];
+        const c = `${ev.card.rank}${ev.card.symbol}`;
+        if (ev.type === 'capture') {
+          return ev.isSheap
+            ? `⚡ ${who} played ${c} — SHEAP! (+50 pts)`
+            : `${who} played ${c} & collected ${ev.capturedCount} cards`;
+        }
+        if (ev.type === 'build_ghar') {
+          return `${who} built ${rankLabel(ev.gharValue)} Ghar with ${c}`;
+        }
+        if (ev.type === 'add_to_ghar') {
+          return `${who} (${ev.mode.toUpperCase()}) ${c} into ${rankLabel(ev.gharValue)} Ghar`;
+        }
+        return `${who} threw ${c}`;
+      }
+
+      async function executeHumanMove(move) {
+        const myRun = match.runId;
+        match.selectedHandIdx = null;
+        const ev = applyMove(match.rs, 0, move);
+        el.poolLastAction.textContent = formatEventToast(ev);
+        renderTable();
+        await sleep(380);
+        if (match.runId !== myRun) return;
+        advanceTurnLoop(myRun);
+      }
+
+      async function advanceTurnLoop(myRun) {
+        const rs = match.rs;
+        while (!rs.roundOver && rs.turn !== 0) {
+          if (match.runId !== myRun) return;
+          const seat = rs.turn;
+          el.poolStatus.textContent = `${SEAT_NAMES[seat]}'s turn...`;
+          renderTable();
+          await sleep(620);
+          if (match.runId !== myRun) return;
+
+          const move = chooseAIMove(rs, seat);
+          const ev = applyMove(rs, seat, move);
+          el.poolLastAction.textContent = formatEventToast(ev);
+          renderTable();
+          await sleep(360);
+        }
+
+        if (match.runId !== myRun) return;
+        if (rs.roundOver) {
+          finishRound();
+        } else {
+          el.poolStatus.textContent = `Your turn! ${rs.openingMoveDone ? '' : `(Must make/throw ${rankLabel(rs.bidValue)})`}`;
+          renderTable();
+        }
+      }
+
+      function finishRound() {
+        const res = scoreRound(match.rs);
+        let winnerTeam = null;
+        let note = '';
+
+        if (res.sookiA && !res.sookiB) {
+          winnerTeam = 'B';
+          note = `SOOKI! Team A scored ${res.ptsA} (< 20 without ${match.pointSuit === 'diamonds' ? '10♠' : '10♦'}). Team B wins the match!`;
+        } else if (res.sookiB && !res.sookiA) {
+          winnerTeam = 'A';
+          note = `SOOKI! Team B scored ${res.ptsB} (< 20 without ${match.pointSuit === 'diamonds' ? '10♠' : '10♦'}). Team A wins the match!`;
+        } else {
+          match.leadA += res.roundDeltaA;
+          if (res.sookiSavedA) note += 'Team A saved Sooki with the 6-pt Ten! ';
+          if (res.sookiSavedB) note += 'Team B saved Sooki with the 6-pt Ten! ';
+
+          if (match.leadA >= 100) {
+            winnerTeam = 'A';
+            note += `Team A wins the match with +${match.leadA} lead (100+)!`;
+          } else if (match.leadA <= -100) {
+            winnerTeam = 'B';
+            note += `Team B wins the match with +${Math.abs(match.leadA)} lead (100+)!`;
+          } else {
+            // Trailing team deals next round
+            if (match.leadA > 0) match.dealer = teamOf(match.dealer) === 'B' ? match.dealer : nextSeat(match.dealer);
+            else if (match.leadA < 0) match.dealer = teamOf(match.dealer) === 'A' ? match.dealer : nextSeat(match.dealer);
+            else match.dealer = nextSeat(match.dealer);
+            note += `Next Card Devider: ${SEAT_NAMES[match.dealer]} (Team ${teamOf(match.dealer)}).`;
+          }
+        }
+
+        updateHUD();
+        el.summaryTitle.textContent = winnerTeam ? `🏆 Team ${winnerTeam} Wins!` : `Round ${match.roundNum} Complete`;
+        el.summaryTable.innerHTML = `
+          <tr><th>Metric</th><th>Team A (You + Partner)</th><th>Team B (East + West)</th></tr>
+          <tr><td>Card Points (Sum 100)</td><td>${res.ptsA}</td><td>${res.ptsB}</td></tr>
+          <tr><td>Sheaps (Cancelled)</td><td>${res.sheapsA} (Net ${res.netA})</td><td>${res.sheapsB} (Net ${res.netB})</td></tr>
+          <tr><td>Round Score (×2 + 50×Net)</td><td><strong>${res.scoreA}</strong></td><td><strong>${res.scoreB}</strong></td></tr>
+        `;
+        el.summaryNote.textContent = note;
+        el.btnNextRound.textContent = winnerTeam ? 'Play New Match' : 'Start Next Round →';
+        el.btnNextRound.dataset.matchOver = winnerTeam ? '1' : '0';
+        el.summaryModal.classList.remove('hidden');
+      }
+
+      async function beginRound() {
+        const myRun = ++match.runId;
+        match.selectedHandIdx = null;
+        el.poolLastAction.textContent = '';
+
+        // Prepare shuffled deck & ensure bidder gets >= 9
+        let deck, bidderHand, pool;
+        const bidder = nextSeat(match.dealer);
+        let tries = 0;
+        do {
+          deck = shuffle(createDeck());
+          bidderHand = [];
+          pool = [];
+          for (let i = 0; i < 4; i++) {
+            bidderHand.push(deck[i * 2]);
+            pool.push(deck[i * 2 + 1]);
+          }
+          tries++;
+        } while (!bidderHand.some((c) => c.value >= 9) && tries < 50);
+
+        match.rs = {
+          dealer: match.dealer,
+          bidder,
+          pointSuit: match.pointSuit,
+          deck: deck.slice(8),
+          hands: { 0: [], 1: [], 2: [], 3: [] },
+          poolLoose: [],
+          poolOpen: false,
+          ghars: [],
+          bidValue: null,
+          openingMoveDone: false,
+          captured: { A: [], B: [] },
+          sheaps: { A: 0, B: 0 },
+          lastCaptureTeam: null,
+          turn: bidder,
+          nextGharId: 1,
+          roundOver: false,
+        };
+        match._pendingBidderHand = bidderHand;
+        match._pendingPool = pool;
+
+        if (match.dealer === 0) {
+          // Human is Dealer -> let human choose 1-by-1, 2-by-2, or 4-at-once
+          match.awaitingHumanDeal = true;
+          el.poolStatus.textContent = 'You are the Card Devider! Deal 4 cards to East & 4 closed to Pool.';
+          el.dealerDealControls.classList.remove('hidden');
+          renderTable();
+        } else {
+          match.awaitingHumanDeal = false;
+          el.dealerDealControls.classList.add('hidden');
+          el.poolStatus.textContent = `${SEAT_NAMES[match.dealer]} is dealing 4 cards to ${SEAT_NAMES[bidder]} & 4 closed to Pool...`;
+          renderTable();
+          await animateOpeningDeal(2, myRun);
+        }
+      }
+
+      async function animateOpeningDeal(batchSize, myRun) {
+        const rs = match.rs;
+        const bHand = match._pendingBidderHand;
+        const pool = match._pendingPool;
+        el.dealerDealControls.classList.add('hidden');
+        match.awaitingHumanDeal = false;
+
+        let idx = 0;
+        while (idx < 4) {
+          if (match.runId !== myRun) return;
+          for (let k = 0; k < batchSize && idx + k < 4; k++) {
+            rs.hands[rs.bidder].push(bHand[idx + k]);
+          }
+          renderTable();
+          await sleep(220);
+          if (match.runId !== myRun) return;
+          for (let k = 0; k < batchSize && idx + k < 4; k++) {
+            rs.poolLoose.push(pool[idx + k]);
+          }
+          renderTable();
+          await sleep(220);
+          idx += batchSize;
+        }
+
+        if (match.runId !== myRun) return;
+        if (rs.bidder === 0) {
+          showHumanBidModal();
+        } else {
+          await sleep(450);
+          if (match.runId !== myRun) return;
+          rs.bidValue = chooseAIBid(rs.hands[rs.bidder], rs.pointSuit);
+          rs.poolOpen = true;
+          el.poolStatus.textContent = `${SEAT_NAMES[rs.bidder]} asked for ${rankLabel(rs.bidValue)} Ghar! Pool opened.`;
+          renderTable();
+          await sleep(500);
+          if (match.runId !== myRun) return;
+          advanceTurnLoop(myRun);
+        }
+      }
+
+      function showHumanBidModal() {
+        const hand = match.rs.hands[0];
+        el.bidHandPreview.innerHTML = '';
+        for (const c of hand) el.bidHandPreview.appendChild(renderCardEl(c, false));
+
+        const uniqueVals = [...new Set(hand.filter((c) => c.value >= 9).map((c) => c.value))].sort(
+          (a, b) => a - b
+        );
+        el.bidButtons.innerHTML = '';
+        for (const v of uniqueVals) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-gold';
+          btn.textContent = `Ask ${rankLabel(v)} (${v})`;
+          btn.addEventListener('click', () => {
+            el.bidModal.classList.add('hidden');
+            match.rs.bidValue = v;
+            match.rs.poolOpen = true;
+            el.poolStatus.textContent = `You asked for ${rankLabel(v)} Ghar! Make your opening move.`;
+            renderTable();
+          });
+          el.bidButtons.appendChild(btn);
+        }
+        el.bidModal.classList.remove('hidden');
+      }
+
+      async function startNewMatchWithSuit(suitId) {
+        const myRun = ++match.runId;
+        match.pointSuit = suitId;
+        match.leadA = 0;
+        match.roundNum = 1;
+        el.jDrawStatus.classList.remove('hidden');
+        el.jDrawStatus.textContent = 'Drawing cards anti-clockwise for first Jack (J)...';
+
+        const drawDeck = shuffle(createDeck());
+        let dealer = 0;
+        for (let i = 0; i < drawDeck.length; i++) {
+          if (match.runId !== myRun) return;
+          const s = i % 4;
+          const c = drawDeck[i];
+          el.jDrawStatus.textContent = `${SEAT_NAMES[s]} drew ${c.rank}${c.symbol}...`;
+          if (c.rank === 'J') {
+            dealer = s;
+            el.jDrawStatus.textContent = `🎯 ${SEAT_NAMES[s]} got ${c.rank}${c.symbol} — ${SEAT_NAMES[s]} is Card Devider!`;
+            await sleep(900);
+            break;
+          }
+          await sleep(140);
+        }
+        if (match.runId !== myRun) return;
+        match.dealer = dealer;
+        el.setupModal.classList.add('hidden');
+        el.jDrawStatus.classList.add('hidden');
+        beginRound();
+      }
+
+      // Event Bindings
+      el.suitGrid.querySelectorAll('.suit-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!el.jDrawStatus.classList.contains('hidden')) return;
+          startNewMatchWithSuit(btn.dataset.suit);
+        });
+      });
+
+      el.dealerDealControls.querySelectorAll('.deal-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = Number(btn.dataset.mode);
+          animateOpeningDeal(mode, match.runId);
+        });
+      });
+
+      el.btnNextRound.addEventListener('click', () => {
+        el.summaryModal.classList.add('hidden');
+        if (el.btnNextRound.dataset.matchOver === '1') {
+          el.setupModal.classList.remove('hidden');
+        } else {
+          match.roundNum += 1;
+          beginRound();
+        }
+      });
+
+      el.btnNewMatch.addEventListener('click', () => {
+        match.runId++;
+        el.bidModal.classList.add('hidden');
+        el.summaryModal.classList.add('hidden');
+        el.jDrawStatus.classList.add('hidden');
+        el.setupModal.classList.remove('hidden');
+      });
+
+      // Anti-Screenshot / Background Blackout & Anti-Cheat Protections
+      function setCurtain(active) {
+        el.privacyCurtain.classList.toggle('active', active);
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        setCurtain(document.visibilityState === 'hidden');
+      });
+      window.addEventListener('blur', () => setCurtain(true));
+      window.addEventListener('focus', () => {
+        if (document.visibilityState === 'visible') setCurtain(false);
+      });
+      window.addEventListener('pagehide', () => setCurtain(true));
+
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('copy', (e) => e.preventDefault());
+      document.addEventListener('dragstart', (e) => e.preventDefault());
+      document.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (
+          e.key === 'PrintScreen' ||
+          e.key === 'F12' ||
+          ((e.ctrlKey || e.metaKey) && ['p', 's', 'u'].includes(k)) ||
+          ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c', 's'].includes(k))
+        ) {
+          e.preventDefault();
+          setCurtain(true);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText('').catch(() => {});
+          }
+          setTimeout(() => {
+            if (document.visibilityState === 'visible' && document.hasFocus()) {
+              setCurtain(false);
+            }
+          }, 1200);
+        }
+      });
+
+      const btnRotateLock = document.getElementById('btn-rotate-lock');
+      if (btnRotateLock) {
+        btnRotateLock.addEventListener('click', async () => {
+          try {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape');
+            }
+          } catch (_) {}
+        });
+      }
+
+      updateHUD();
+    })();
+  </script>
+</body>
+</html>

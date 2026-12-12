@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>You Think, We Find</title>
+  <style>
+    :root {
+      --felt-bg: #114c2e;
+      --felt-dark: #0a331e;
+      --felt-deep: #062113;
+      --gold: #f5c451;
+      --gold-soft: rgba(245, 196, 81, 0.16);
+      --gold-glow: rgba(245, 196, 81, 0.45);
+      --text-main: #f8fafc;
+      --text-muted: #b7d7c5;
+      --suit-red: #dc2626;
+      --suit-black: #111827;
+      --card-w: 74px;
+      --card-h: 106px;
+      --fan-step: 17px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 45%, #124f30 0%, #0b3821 62%, #062113 100%);
+      color: var(--text-main);
+      height: 100dvh;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Slim Top HUD */
+    .hud-bar {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 8px 18px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-title {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .hud-prompt {
+      font-size: 0.9rem;
+      color: var(--gold);
+      font-weight: 600;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(245, 196, 81, 0.28);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .round-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .r-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      transition: all 0.25s ease;
+    }
+
+    .r-dot.active {
+      background: var(--gold);
+      color: #1c1303;
+      box-shadow: 0 0 10px var(--gold-glow);
+    }
+
+    .r-dot.done {
+      background: rgba(52, 211, 153, 0.24);
+      color: #6ee7b7;
+    }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f8cf65, #df9e1f);
+      color: #1c1303;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 18px rgba(245, 196, 81, 0.28);
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      background: linear-gradient(135deg, #ffe082, #ebb032);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--text-muted);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+    }
+
+    /* Card Table Arena (Viewport-fit Compass Layout) */
+    .table-stage {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 6px 16px 12px;
+      display: grid;
+      grid-template-columns: minmax(150px, 22%) 1fr minmax(150px, 22%);
+      grid-template-rows: minmax(108px, 24%) minmax(210px, 1fr) minmax(108px, 24%);
+      grid-template-areas:
+        ".     north  ."
+        "west  center east"
+        ".     south  .";
+      align-items: center;
+      justify-items: center;
+      gap: 6px;
+      position: relative;
+    }
+
+    .table-stage.final-mode {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        "center"
+        "south";
+      align-content: center;
+      gap: 24px;
+    }
+
+    .slot-north { grid-area: north; }
+    .slot-east  { grid-area: east; }
+    .slot-south { grid-area: south; }
+    .slot-west  { grid-area: west; }
+    .slot-center {
+      grid-area: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 4;
+    }
+
+    /* Center Face-Down Deck (52 cards) */
+    .deck-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .center-deck {
+      position: relative;
+      width: clamp(72px, 11vh, 92px);
+      height: clamp(102px, 15.5vh, 132px);
+      transition: transform 0.22s ease, opacity 0.25s ease;
+    }
+
+    .center-deck.empty {
+      opacity: 0.22;
+    }
+
+    .center-deck.pulse .deck-top {
+      animation: deckTap 0.15s ease;
+    }
+
+    @keyframes deckTap {
+      0% { transform: translate(0, 0); }
+      50% { transform: translate(4px, -4px) rotate(2deg); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .deck-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+      background: #ffffff;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }
+
+    .deck-l3 { transform: translate(-4px, 5px); background: #cbd5e1; }
+    .deck-l2 { transform: translate(-2px, 2.5px); background: #e2e8f0; }
+
+    .deck-top {
+      padding: 5px;
+      display: flex;
+    }
+
+    .deck-back-pattern {
+      flex: 1;
+      border-radius: 7px;
+      background-color: #162844;
+      border: 1.5px solid #d4a63a;
+      background-image:
+        repeating-linear-gradient(45deg, rgba(212, 166, 58, 0.22) 0 5px, transparent 5px 10px),
+        repeating-linear-gradient(-45deg, rgba(212, 166, 58, 0.22) 0 5px, transparent 5px 10px);
+      display: grid;
+      place-items: center;
+    }
+
+    .deck-star {
+      color: var(--gold);
+      font-size: 1.3rem;
+      text-shadow: 0 0 10px rgba(245, 196, 81, 0.6);
+    }
+
+    .deck-count-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.3);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .center-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 4 Fanned Card Sections */
+    .seat-section {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      transition: transform 0.22s ease, filter 0.22s ease;
+    }
+
+    .seat-section.selectable {
+      cursor: pointer;
+    }
+
+    .seat-section.selectable:hover {
+      filter: drop-shadow(0 0 18px rgba(245, 196, 81, 0.48));
+    }
+
+    .seat-north .fan-pivot { transform: rotate(180deg); }
+    .seat-east  .fan-pivot { transform: rotate(-90deg); }
+    .seat-south .fan-pivot { transform: rotate(0deg); }
+    .seat-west  .fan-pivot { transform: rotate(90deg); }
+
+    .fan-pivot {
+      position: relative;
+      width: var(--card-w);
+      height: var(--card-h);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fan-card {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--card-w);
+      height: var(--card-h);
+      background: linear-gradient(175deg, #ffffff 0%, #f4f6f9 100%);
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 4px 5px;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.36);
+      user-select: none;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      transform-origin: center 140%;
+    }
+
+    .fan-card.red { color: var(--suit-red); }
+    .fan-card.black { color: var(--suit-black); }
+
+    .fan-corner {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      font-weight: 800;
+      font-size: 0.88rem;
+      line-height: 1.02;
+      letter-spacing: -0.5px;
+    }
+
+    .fan-corner .rank-69 {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .fan-corner .suit {
+      font-size: 0.85rem;
+      margin-top: 1px;
+    }
+
+    .fan-center-suit {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 1.9rem;
+      opacity: 0.14;
+      pointer-events: none;
+    }
+
+    .fan-card.last-in-fan .fan-center-suit {
+      opacity: 0.85;
+      font-size: 2.2rem;
+    }
+
+    .seat-section.collecting .fan-card {
+      transform: translate(0, 0) rotate(0deg) scale(0.82) !important;
+      opacity: 0;
+    }
+
+    /* Section Selection Pill */
+    .seat-pick-btn {
+      position: absolute;
+      z-index: 6;
+      padding: 5px 12px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background: rgba(6, 33, 19, 0.88);
+      color: var(--gold);
+      border: 1.5px solid rgba(245, 196, 81, 0.55);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+
+    .seat-section.selectable .seat-pick-btn {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .seat-section.selectable:hover .seat-pick-btn,
+    .seat-pick-btn:hover {
+      background: var(--gold);
+      color: #1c1303;
+      transform: scale(1.06);
+    }
+
+    .seat-north .seat-pick-btn { bottom: 2px; }
+    .seat-south .seat-pick-btn { top: 2px; }
+    .seat-west  .seat-pick-btn { right: 4px; }
+    .seat-east  .seat-pick-btn { left: 4px; }
+
+    /* Final Single Pile on the Card Table */
+    .final-pile-spot {
+      grid-area: south;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 6;
+    }
+
+    .final-stack {
+      position: relative;
+      width: clamp(90px, 14vh, 114px);
+      height: clamp(128px, 19.5vh, 158px);
+      perspective: 1000px;
+    }
+
+    .final-stack-card {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.36);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .final-stack-card.facedown {
+      padding: 5px;
+    }
+
+    .final-stack-card.facedown .deck-back-pattern {
+      border-radius: 7px;
+    }
+
+    .final-stack-card.red { color: var(--suit-red); }
+    .final-stack-card.black { color: var(--suit-black); }
+
+    .final-stack-card .stack-corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 22px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      line-height: 1.02;
+    }
+
+    .final-stack-card .stack-corner.bottom {
+      align-self: flex-end;
+      transform: rotate(180deg);
+    }
+
+    .final-stack-card .stack-suit {
+      align-self: center;
+      font-size: 2.8rem;
+      line-height: 1;
+    }
+
+    .final-stack-card.winner-card {
+      border: 3px solid var(--gold);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 36px var(--gold-glow);
+      transform: translateY(-14px) scale(1.16) !important;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+    }
+
+    .final-result-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .final-found-label {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--gold);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Viewport-level flying card from 52-card center deck */
+    .flying-card {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 9px;
+      background: #ffffff;
+      padding: 4px;
+      display: flex;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+      pointer-events: none;
+      z-index: 999;
+      will-change: transform, opacity;
+    }
+
+    /* Compulsory Rotate Overlay (hidden unless mobile/narrow portrait) */
+    .rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 45%, #124f30 0%, #0b3821 62%, #062113 100%);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 18px;
+    }
+
+    .rotate-phone-icon {
+      width: 64px;
+      height: 108px;
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.25);
+      box-shadow: 0 0 28px rgba(245, 196, 81, 0.25);
+      animation: rotateHint 2.1s ease-in-out infinite;
+    }
+
+    .rotate-phone-icon::after {
+      content: '♠ ♥';
+      font-size: 0.95rem;
+      color: var(--gold);
+      letter-spacing: 2px;
+    }
+
+    @keyframes rotateHint {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .rotate-overlay h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.5rem;
+      color: var(--text-main);
+    }
+
+    .rotate-overlay p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      max-width: 280px;
+    }
+
+    @media (max-height: 820px) {
+      :root {
+        --card-w: 64px;
+        --card-h: 92px;
+        --fan-step: 15px;
+      }
+      .fan-corner { font-size: 0.78rem; }
+      .fan-corner .suit { font-size: 0.75rem; }
+    }
+
+    @media (max-height: 680px) {
+      :root {
+        --card-w: 56px;
+        --card-h: 80px;
+        --fan-step: 13px;
+      }
+      .hud-bar { padding: 6px 14px 2px; }
+      .fan-corner { font-size: 0.72rem; }
+      .fan-corner .suit { font-size: 0.68rem; }
+    }
+
+    /* Phone / Small Tablet Landscape: keep exact PC 4-way compass card table */
+    @media (max-height: 540px) and (orientation: landscape) {
+      :root {
+        --card-w: 48px;
+        --card-h: 68px;
+        --fan-step: 11px;
+      }
+      .hud-bar {
+        padding: 4px 12px 2px;
+        gap: 6px;
+      }
+      .hud-title { font-size: 1rem; }
+      .hud-prompt { font-size: 0.76rem; padding: 3px 10px; }
+      .r-dot { width: 18px; height: 18px; font-size: 0.66rem; }
+      .btn { padding: 5px 10px; font-size: 0.76rem; }
+      .table-stage {
+        grid-template-columns: minmax(115px, 24%) 1fr minmax(115px, 24%);
+        grid-template-rows: minmax(70px, 24%) 1fr minmax(70px, 24%);
+        padding: 2px 10px 6px;
+        gap: 4px;
+      }
+      .table-stage.final-mode {
+        grid-template-columns: auto auto;
+        grid-template-rows: 1fr;
+        grid-template-areas: "center south";
+        align-content: center;
+        justify-content: center;
+        gap: 28px;
+      }
+      .center-deck {
+        width: 56px;
+        height: 80px;
+      }
+      .deck-count-pill { font-size: 0.68rem; padding: 1px 8px; }
+      .fan-corner { font-size: 0.64rem; }
+      .fan-corner .suit { font-size: 0.6rem; }
+      .seat-pick-btn { padding: 3px 9px; font-size: 0.68rem; }
+      .final-stack { width: 84px; height: 118px; }
+      .final-found-label { font-size: 1rem; }
+    }
+
+    @media (max-height: 400px) and (orientation: landscape) {
+      :root {
+        --card-w: 42px;
+        --card-h: 60px;
+        --fan-step: 9.5px;
+      }
+      .center-deck {
+        width: 48px;
+        height: 68px;
+      }
+      .fan-corner { font-size: 0.58rem; }
+      .fan-corner .suit { font-size: 0.55rem; }
+      .final-stack { width: 74px; height: 104px; }
+    }
+
+    /* Compulsory Portrait Lock for Phones / Narrow Screens */
+    @media (max-width: 900px) and (orientation: portrait) {
+      .rotate-overlay {
+        display: flex;
+      }
+      .hud-bar,
+      .table-stage,
+      .wallet-modal {
+        display: none !important;
+      }
+    }
+
+    /* Shuffle Riffle Animation on New Game */
+    .center-deck.shuffling .deck-l3 {
+      animation: riffleLeft 0.36s ease-in-out 2;
+    }
+    .center-deck.shuffling .deck-l2 {
+      animation: riffleRight 0.36s ease-in-out 2;
+    }
+    .center-deck.shuffling .deck-top {
+      animation: riffleTop 0.36s ease-in-out 2;
+    }
+
+    @keyframes riffleLeft {
+      0%, 100% { transform: translate(-4px, 5px); }
+      50% { transform: translate(-22px, 2px) rotate(-8deg); }
+    }
+    @keyframes riffleRight {
+      0%, 100% { transform: translate(-2px, 2.5px); }
+      50% { transform: translate(18px, -2px) rotate(7deg); }
+    }
+    @keyframes riffleTop {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(-4px, -6px) rotate(-3deg); }
+    }
+
+    /* Challenge & Wallet HUD Pills */
+    .prize-pill {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.22), rgba(245, 196, 81, 0.08));
+      border: 1px solid rgba(245, 196, 81, 0.5);
+      color: var(--gold);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .wallet-btn {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .wallet-btn:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.28);
+      color: #ffffff;
+    }
+
+    .btn-subtle {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.78rem;
+      padding: 7px 11px;
+    }
+
+    .btn-subtle:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text-main);
+    }
+
+    /* Wallet & Withdraw Modal */
+    .wallet-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+    }
+
+    .wallet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .wallet-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #0e3d25 0%, #072415 100%);
+      border: 1.5px solid rgba(245, 196, 81, 0.42);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wallet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .wallet-head h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 1.25rem;
+      color: var(--gold);
+    }
+
+    .balance-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(245, 196, 81, 0.28);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .balance-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .balance-amount {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+
+    .prize-tag {
+      text-align: right;
+      font-size: 0.78rem;
+      color: var(--gold);
+      font-weight: 600;
+      max-width: 170px;
+    }
+
+    .withdraw-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.34);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .field-group input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.2);
+    }
+
+    .withdraw-msg {
+      font-size: 0.8rem;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(245, 196, 81, 0.14);
+      border: 1px solid rgba(245, 196, 81, 0.36);
+      color: #fde68a;
+    }
+
+    .withdraw-msg.error {
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+
+    .withdraw-msg.success {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .withdraw-history {
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-height: 540px) and (orientation: landscape) {
+      .prize-pill { padding: 4px 8px; font-size: 0.7rem; }
+      .wallet-card { padding: 12px 16px; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Compulsory Rotate Prompt for Portrait Phones -->
+  <div class="rotate-overlay" id="rotate-overlay" role="alert">
+    <div class="rotate-phone-icon" aria-hidden="true"></div>
+    <h2>Rotate Your Phone</h2>
+    <p>Please turn your phone sideways to Landscape mode for the card table.</p>
+    <button id="btn-rotate-lock" class="btn btn-gold" type="button">↻ Rotate to Landscape</button>
+  </div>
+
+  <header class="hud-bar">
+    <div class="hud-left">
+      <a href="../" class="btn btn-ghost" style="text-decoration:none; padding:5px 10px; font-size:0.78rem;">← Games</a>
+      <h1 class="hud-title">You Think, We Find</h1>
+      <span class="hud-prompt" id="hud-prompt">Think of any card</span>
+    </div>
+
+    <div class="hud-right">
+      <button id="btn-prize" class="prize-pill" type="button">🏆 Win ₹5,000</button>
+      <button id="btn-wallet" class="btn wallet-btn" type="button">💼 ₹0</button>
+      <div class="round-pills" aria-label="Round">
+        <span class="r-dot" data-round="1">1</span>
+        <span class="r-dot" data-round="2">2</span>
+        <span class="r-dot" data-round="3">3</span>
+        <span class="r-dot" data-round="4">4</span>
+      </div>
+      <button id="btn-speed" class="btn btn-ghost" type="button">⚡ Normal</button>
+      <button id="btn-reset" class="btn btn-ghost" type="button">↻ New Game</button>
+    </div>
+  </header>
+
+  <main class="table-stage" id="table-stage">
+    <!-- 4 Compass Card Seats -->
+    <section class="seat-section seat-north slot-north hidden" id="seat-0">
+      <div class="fan-pivot" id="fan-0"></div>
+      <button class="btn seat-pick-btn" id="pick-0" type="button">Section 1</button>
+    </section>
+
+    <section class="seat-section seat-east slot-east hidden" id="seat-1">
+      <div class="fan-pivot" id="fan-1"></div>
+      <button class="btn seat-pick-btn" id="pick-1" type="button">Section 2</button>
+    </section>
+
+    <section class="seat-section seat-south slot-south hidden" id="seat-2">
+      <div class="fan-pivot" id="fan-2"></div>
+      <button class="btn seat-pick-btn" id="pick-2" type="button">Section 3</button>
+    </section>
+
+    <section class="seat-section seat-west slot-west hidden" id="seat-3">
+      <div class="fan-pivot" id="fan-3"></div>
+      <button class="btn seat-pick-btn" id="pick-3" type="button">Section 4</button>
+    </section>
+
+    <!-- Center 52-Card Deck -->
+    <section class="slot-center" id="center-area">
+      <div class="deck-wrap">
+        <div class="center-deck" id="center-deck" aria-hidden="true">
+          <div class="deck-layer deck-l3"></div>
+          <div class="deck-layer deck-l2"></div>
+          <div class="deck-layer deck-top">
+            <div class="deck-back-pattern">
+              <span class="deck-star">✦</span>
+            </div>
+          </div>
+        </div>
+        <span class="deck-count-pill" id="deck-count">52 cards</span>
+      </div>
+
+      <div class="center-controls" id="intro-controls">
+        <button id="btn-shuffle" class="btn btn-ghost" type="button">🔀 Shuffle</button>
+        <button id="btn-start" class="btn btn-gold" type="button">Deal Cards</button>
+      </div>
+    </section>
+
+    <!-- Final Single Pile directly on the Felt Table (no counting) -->
+    <section class="final-pile-spot hidden" id="final-pile-spot">
+      <div class="final-stack" id="final-stack"></div>
+      <div class="final-result-row hidden" id="final-result-row">
+        <span class="final-found-label" id="final-found-label"></span>
+        <button id="btn-play-again" class="btn btn-gold" type="button">Play Again</button>
+        <button id="btn-not-mine" class="btn btn-subtle" type="button">Not mine?</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Wallet & Withdraw Modal -->
+  <div class="wallet-modal hidden" id="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-title">
+    <div class="wallet-backdrop" id="wallet-backdrop"></div>
+    <div class="wallet-card">
+      <div class="wallet-head">
+        <h2 id="wallet-title">🏆 ₹5,000 Challenge Wallet</h2>
+        <button id="btn-close-wallet" class="btn btn-ghost" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="balance-box">
+        <div>
+          <div class="balance-label">Wallet Balance</div>
+          <div class="balance-amount" id="wallet-balance">₹0</div>
+        </div>
+        <div class="prize-tag">Defeat our card reader to win ₹5,000!</div>
+      </div>
+
+      <form class="withdraw-form" id="withdraw-form" novalidate>
+        <div class="field-group">
+          <label for="acc-holder">Account Holder Name</label>
+          <input id="acc-holder" name="holder" type="text" placeholder="e.g. Rahul Sharma" autocomplete="name" required />
+        </div>
+        <div class="field-group">
+          <label for="acc-number">Account Number</label>
+          <input id="acc-number" name="account" type="text" inputmode="numeric" placeholder="9 to 18 digit account number" maxlength="18" required />
+        </div>
+        <div class="field-group">
+          <label for="acc-ifsc">IFSC Code</label>
+          <input id="acc-ifsc" name="ifsc" type="text" placeholder="e.g. SBIN0001234" maxlength="11" style="text-transform: uppercase;" required />
+        </div>
+        <div class="withdraw-msg hidden" id="withdraw-msg"></div>
+        <button id="btn-withdraw-submit" class="btn btn-gold" type="submit">Withdraw ₹5,000</button>
+      </form>
+
+      <div class="withdraw-history hidden" id="withdraw-history"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SUITS = [
+        { id: 'spades', symbol: '♠', color: 'black' },
+        { id: 'hearts', symbol: '♥', color: 'red' },
+        { id: 'diamonds', symbol: '♦', color: 'red' },
+        { id: 'clubs', symbol: '♣', color: 'black' },
+      ];
+      const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+      const TARGET_POSITIONS_FROM_BOTTOM = [2, 3, 3, 3];
+      const FINAL_REVEAL_POSITION = 18;
+
+      function createDeck() {
+        const deck = [];
+        for (const suit of SUITS) {
+          for (const rank of RANKS) {
+            deck.push({
+              id: `${rank}-${suit.id}`,
+              rank,
+              suit: suit.id,
+              symbol: suit.symbol,
+              color: suit.color,
+            });
+          }
+        }
+        return deck;
+      }
+
+      function secureRandomUnit() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return buf[0] / 4294967296;
+        }
+        return Math.random();
+      }
+
+      function shuffle(items) {
+        const copy = [...items];
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(secureRandomUnit() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+          }
+        }
+        return copy;
+      }
+
+      function stackSectionsForRound(sections, chosenSectionIndex, roundIndex) {
+        const chosenSlotFromBottom = TARGET_POSITIONS_FROM_BOTTOM[roundIndex] - 1;
+        const otherIndices = shuffle([0, 1, 2, 3].filter((idx) => idx !== chosenSectionIndex));
+
+        const bottomToTopSections = new Array(4);
+        bottomToTopSections[chosenSlotFromBottom] = [...sections[chosenSectionIndex]];
+
+        let otherPtr = 0;
+        for (let slot = 0; slot < 4; slot++) {
+          if (!bottomToTopSections[slot]) {
+            bottomToTopSections[slot] = [...sections[otherIndices[otherPtr++]]];
+          }
+        }
+
+        const newDeck = [];
+        for (let slot = 3; slot >= 0; slot--) {
+          newDeck.push(...bottomToTopSections[slot]);
+        }
+        return newDeck;
+      }
+
+      const state = {
+        fast: false,
+        phase: 'intro', // 'intro' | 'dealing' | 'select' | 'collecting' | 'revealing' | 'revealed'
+        round: 0,
+        deck: shuffle(createDeck()),
+        sections: [[], [], [], []],
+        runId: 0,
+      };
+
+      const el = {
+        tableStage: document.getElementById('table-stage'),
+        hudPrompt: document.getElementById('hud-prompt'),
+        roundDots: document.querySelectorAll('.r-dot'),
+        btnPrize: document.getElementById('btn-prize'),
+        btnWallet: document.getElementById('btn-wallet'),
+        btnSpeed: document.getElementById('btn-speed'),
+        btnReset: document.getElementById('btn-reset'),
+        centerArea: document.getElementById('center-area'),
+        centerDeck: document.getElementById('center-deck'),
+        deckCount: document.getElementById('deck-count'),
+        introControls: document.getElementById('intro-controls'),
+        btnShuffle: document.getElementById('btn-shuffle'),
+        btnStart: document.getElementById('btn-start'),
+        finalPileSpot: document.getElementById('final-pile-spot'),
+        finalStack: document.getElementById('final-stack'),
+        finalResultRow: document.getElementById('final-result-row'),
+        finalFoundLabel: document.getElementById('final-found-label'),
+        btnPlayAgain: document.getElementById('btn-play-again'),
+        btnNotMine: document.getElementById('btn-not-mine'),
+        walletModal: document.getElementById('wallet-modal'),
+        walletBackdrop: document.getElementById('wallet-backdrop'),
+        btnCloseWallet: document.getElementById('btn-close-wallet'),
+        walletBalance: document.getElementById('wallet-balance'),
+        withdrawForm: document.getElementById('withdraw-form'),
+        accHolder: document.getElementById('acc-holder'),
+        accNumber: document.getElementById('acc-number'),
+        accIfsc: document.getElementById('acc-ifsc'),
+        withdrawMsg: document.getElementById('withdraw-msg'),
+        withdrawHistory: document.getElementById('withdraw-history'),
+      };
+
+      const seats = [0, 1, 2, 3].map((i) => ({
+        section: document.getElementById(`seat-${i}`),
+        fan: document.getElementById(`fan-${i}`),
+        pickBtn: document.getElementById(`pick-${i}`),
+      }));
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      function updateRoundIndicators() {
+        el.roundDots.forEach((dot) => {
+          const r = Number(dot.dataset.round);
+          dot.classList.remove('active', 'done');
+          if (state.phase === 'intro') return;
+          if (state.phase === 'revealing' || state.phase === 'revealed') {
+            dot.classList.add('done');
+          } else if (r < state.round + 1) {
+            dot.classList.add('done');
+          } else if (r === state.round + 1) {
+            dot.classList.add('active');
+          }
+        });
+      }
+
+      function updateDeckVisual(remaining) {
+        el.deckCount.textContent = `${remaining} cards`;
+        el.centerDeck.classList.toggle('empty', remaining === 0);
+      }
+
+      function pulseDeck() {
+        el.centerDeck.classList.remove('pulse');
+        void el.centerDeck.offsetWidth;
+        el.centerDeck.classList.add('pulse');
+      }
+
+      function animateDeckShuffle() {
+        el.centerDeck.classList.remove('shuffling');
+        void el.centerDeck.offsetWidth;
+        el.centerDeck.classList.add('shuffling');
+      }
+
+      function createFanCard(card, indexInSection) {
+        const cardEl = document.createElement('div');
+        cardEl.className = `fan-card ${card.color}`;
+
+        const k = indexInSection - 6;
+        const ty = Math.abs(k) * Math.abs(k) * 0.42;
+        const rot = k * 2.7;
+        cardEl.style.zIndex = String(indexInSection + 1);
+        cardEl.style.transform = `translate(calc(var(--fan-step) * ${k}), ${ty}px) rotate(${rot}deg)`;
+
+        const rankClass = card.rank === '6' || card.rank === '9' ? 'rank-69' : '';
+        cardEl.innerHTML = `
+          <div class="fan-corner">
+            <span class="${rankClass}">${card.rank}</span>
+            <span class="suit">${card.symbol}</span>
+          </div>
+          <div class="fan-center-suit">${card.symbol}</div>
+        `;
+        return cardEl;
+      }
+
+      /**
+       * Launches a visible card from the exact center 52-card deck position in viewport coordinates
+       * straight to the target landed card on the table, then reveals the landed card.
+       */
+      function flyCardFromCenterDeck(targetEl, durationMs, targetAngleDeg, myRun) {
+        if (durationMs <= 0 || typeof document.body.animate !== 'function') {
+          targetEl.style.opacity = '1';
+          return;
+        }
+        const deckRect = el.centerDeck.getBoundingClientRect();
+        const destRect = targetEl.getBoundingClientRect();
+        if (!deckRect.width || !destRect.width) {
+          targetEl.style.opacity = '1';
+          return;
+        }
+
+        targetEl.style.opacity = '0';
+
+        const flyer = document.createElement('div');
+        flyer.className = 'flying-card';
+        flyer.innerHTML = `
+          <div class="deck-back-pattern">
+            <span class="deck-star">✦</span>
+          </div>
+        `;
+        document.body.appendChild(flyer);
+
+        const halfW = flyer.offsetWidth / 2 || 37;
+        const halfH = flyer.offsetHeight / 2 || 53;
+        const startX = deckRect.left + deckRect.width / 2 - halfW;
+        const startY = deckRect.top + deckRect.height / 2 - halfH;
+        const endX = destRect.left + destRect.width / 2 - halfW;
+        const endY = destRect.top + destRect.height / 2 - halfH;
+
+        const anim = flyer.animate(
+          [
+            {
+              transform: `translate(${startX}px, ${startY}px) rotate(0deg) scale(1.05)`,
+              opacity: 1,
+            },
+            {
+              transform: `translate(${endX}px, ${endY}px) rotate(${targetAngleDeg}deg) scale(0.92)`,
+              opacity: 0.95,
+            },
+          ],
+          {
+            duration: durationMs,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards',
+          }
+        );
+
+        anim.onfinish = () => {
+          flyer.remove();
+          if (state.runId === myRun) {
+            targetEl.style.opacity = '1';
+          }
+        };
+      }
+
+      function renderPhaseChrome() {
+        const showSeats =
+          state.phase === 'dealing' || state.phase === 'select' || state.phase === 'collecting';
+        const showFinal = state.phase === 'revealing' || state.phase === 'revealed';
+
+        el.tableStage.classList.toggle('final-mode', showFinal);
+        seats.forEach((s) => s.section.classList.toggle('hidden', !showSeats));
+        el.centerArea.classList.remove('hidden');
+        el.deckCount.classList.toggle('hidden', showFinal);
+        el.introControls.classList.toggle('hidden', state.phase !== 'intro');
+        el.finalPileSpot.classList.toggle('hidden', !showFinal);
+
+        if (state.phase === 'intro') {
+          el.hudPrompt.textContent = 'Beat us & win ₹5,000! Think of any card.';
+          updateDeckVisual(52);
+        } else if (state.phase === 'dealing') {
+          el.hudPrompt.textContent = `Round ${state.round + 1}: Dealing cards...`;
+        } else if (state.phase === 'select') {
+          el.hudPrompt.textContent = `Round ${state.round + 1}: Which section has your card?`;
+        } else if (state.phase === 'collecting') {
+          el.hudPrompt.textContent = 'Gathering cards...';
+        } else if (state.phase === 'revealing') {
+          el.hudPrompt.textContent = 'Dealing final pile...';
+        } else if (state.phase === 'revealed') {
+          el.hudPrompt.textContent = 'You think, we find.';
+        }
+
+        updateRoundIndicators();
+      }
+
+      async function dealRound() {
+        const myRun = ++state.runId;
+        state.phase = 'dealing';
+        state.sections = [[], [], [], []];
+
+        seats.forEach((s) => {
+          s.fan.innerHTML = '';
+          s.section.classList.remove('selectable', 'collecting');
+          s.pickBtn.disabled = true;
+        });
+        renderPhaseChrome();
+
+        const seatAngles = [180, -90, 0, 90];
+        const stepDelay = state.fast ? 20 : 62;
+        const flyDuration = state.fast ? 130 : 240;
+
+        for (let i = 0; i < state.deck.length; i++) {
+          if (state.runId !== myRun) return;
+          const secIdx = i % 4;
+          const card = state.deck[i];
+          const idxInSec = state.sections[secIdx].length;
+          state.sections[secIdx].push(card);
+
+          const prevLast = seats[secIdx].fan.querySelector('.last-in-fan');
+          if (prevLast) prevLast.classList.remove('last-in-fan');
+
+          const cardEl = createFanCard(card, idxInSec);
+          cardEl.classList.add('last-in-fan');
+          seats[secIdx].fan.appendChild(cardEl);
+
+          flyCardFromCenterDeck(cardEl, flyDuration, seatAngles[secIdx], myRun);
+          updateDeckVisual(52 - (i + 1));
+          if (!state.fast) pulseDeck();
+
+          await sleep(stepDelay);
+        }
+
+        // Wait for the final flying card to land before enabling selection
+        await sleep(flyDuration + 30);
+        if (state.runId !== myRun) return;
+
+        state.phase = 'select';
+        renderPhaseChrome();
+
+        seats.forEach((s) => {
+          s.section.classList.add('selectable');
+          s.pickBtn.disabled = false;
+        });
+      }
+
+      async function handleSelectSection(chosenIdx) {
+        if (state.phase !== 'select') return;
+        const myRun = ++state.runId;
+
+        state.deck = stackSectionsForRound(state.sections, chosenIdx, state.round);
+        state.phase = 'collecting';
+        renderPhaseChrome();
+
+        seats.forEach((s) => {
+          s.section.classList.remove('selectable');
+          s.section.classList.add('collecting');
+          s.pickBtn.disabled = true;
+        });
+
+        await sleep(state.fast ? 180 : 460);
+        if (state.runId !== myRun) return;
+
+        updateDeckVisual(52);
+
+        if (state.round < 3) {
+          state.round += 1;
+          await sleep(state.fast ? 70 : 180);
+          if (state.runId !== myRun) return;
+          dealRound();
+        } else {
+          await sleep(state.fast ? 80 : 220);
+          if (state.runId !== myRun) return;
+          dealFinalPileOnTable();
+        }
+      }
+
+      function createFinalStackCard(card, faceUp, index) {
+        const cardEl = document.createElement('div');
+        cardEl.className = `final-stack-card ${faceUp ? card.color : 'facedown'}`;
+        // Slight organic stack shift so cards visibly stack one on top of another
+        const jitterX = ((index % 5) - 2) * 1.1;
+        const jitterY = -index * 0.45;
+        const jitterRot = ((index % 7) - 3) * 0.7;
+        cardEl.style.zIndex = String(index + 1);
+        cardEl.style.transform = `translate(${jitterX}px, ${jitterY}px) rotate(${jitterRot}deg)`;
+
+        if (faceUp) {
+          const rankClass = card.rank === '6' || card.rank === '9' ? 'rank-69' : '';
+          cardEl.innerHTML = `
+            <div class="stack-corner">
+              <span class="${rankClass}">${card.rank}</span>
+              <span>${card.symbol}</span>
+            </div>
+            <div class="stack-suit">${card.symbol}</div>
+            <div class="stack-corner bottom">
+              <span class="${rankClass}">${card.rank}</span>
+              <span>${card.symbol}</span>
+            </div>
+          `;
+        } else {
+          cardEl.innerHTML = `
+            <div class="deck-back-pattern">
+              <span class="deck-star">✦</span>
+            </div>
+          `;
+        }
+        return cardEl;
+      }
+
+      async function dealFinalPileOnTable() {
+        const myRun = ++state.runId;
+        state.phase = 'revealing';
+        el.finalStack.innerHTML = '';
+        el.finalResultRow.classList.add('hidden');
+        el.finalFoundLabel.textContent = '';
+        renderPhaseChrome();
+
+        const stepDelay = state.fast ? 55 : 155;
+        const flyDuration = state.fast ? 140 : 250;
+
+        for (let i = 0; i < FINAL_REVEAL_POSITION; i++) {
+          if (state.runId !== myRun) return;
+          const card = state.deck[i];
+          const isSelectedCard = i === FINAL_REVEAL_POSITION - 1;
+
+          // Cards land one on top of another in the single pile without any counting
+          const cardEl = createFinalStackCard(card, isSelectedCard, i);
+          el.finalStack.appendChild(cardEl);
+
+          flyCardFromCenterDeck(cardEl, flyDuration, 0, myRun);
+          updateDeckVisual(52 - (i + 1));
+          if (!state.fast) pulseDeck();
+
+          await sleep(isSelectedCard ? flyDuration + 80 : stepDelay);
+
+          if (isSelectedCard) {
+            if (state.runId !== myRun) return;
+            cardEl.classList.add('winner-card');
+            state.phase = 'revealed';
+            renderPhaseChrome();
+            el.finalFoundLabel.textContent = `Found it! ${card.rank}${card.symbol}`;
+            el.finalResultRow.classList.remove('hidden');
+          }
+        }
+      }
+
+      const WALLET_KEY = 'carder24_wallet_v1';
+      function loadWallet() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(WALLET_KEY) || '{}');
+          return {
+            balance: Number(parsed.balance) || 0,
+            requests: Array.isArray(parsed.requests) ? parsed.requests : [],
+          };
+        } catch (_) {
+          return { balance: 0, requests: [] };
+        }
+      }
+
+      const wallet = loadWallet();
+
+      function saveWallet() {
+        try {
+          localStorage.setItem(WALLET_KEY, JSON.stringify(wallet));
+        } catch (_) {}
+      }
+
+      function renderWalletUI() {
+        el.btnWallet.textContent = `💼 ₹${wallet.balance.toLocaleString('en-IN')}`;
+        el.walletBalance.textContent = `₹${wallet.balance.toLocaleString('en-IN')}`;
+        if (wallet.requests.length === 0) {
+          el.withdrawHistory.classList.add('hidden');
+          el.withdrawHistory.innerHTML = '';
+        } else {
+          el.withdrawHistory.classList.remove('hidden');
+          el.withdrawHistory.innerHTML =
+            '<strong>Recent Withdraw Requests</strong>' +
+            wallet.requests
+              .slice(0, 3)
+              .map(
+                (req) =>
+                  `<div>• ₹${req.amount.toLocaleString('en-IN')} → ${req.holder} (••••${req.last4}, ${req.ifsc}) — ${req.status}</div>`
+              )
+              .join('');
+        }
+      }
+
+      function showWithdrawMsg(text, kind) {
+        el.withdrawMsg.textContent = text;
+        el.withdrawMsg.className = `withdraw-msg ${kind || ''}`;
+        el.withdrawMsg.classList.remove('hidden');
+      }
+
+      function openWalletModal() {
+        el.withdrawMsg.classList.add('hidden');
+        renderWalletUI();
+        el.walletModal.classList.remove('hidden');
+      }
+
+      function closeWalletModal() {
+        el.walletModal.classList.add('hidden');
+      }
+
+      function resetGame() {
+        state.runId++;
+        document.querySelectorAll('.flying-card').forEach((n) => n.remove());
+        state.phase = 'intro';
+        state.round = 0;
+        state.deck = shuffle(createDeck());
+        state.sections = [[], [], [], []];
+        el.finalStack.innerHTML = '';
+        el.finalResultRow.classList.add('hidden');
+        el.btnNotMine.disabled = false;
+        renderPhaseChrome();
+        animateDeckShuffle();
+      }
+
+      seats.forEach((s, idx) => {
+        s.section.addEventListener('click', () => {
+          if (state.phase === 'select') handleSelectSection(idx);
+        });
+        s.pickBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.phase === 'select') handleSelectSection(idx);
+        });
+      });
+
+      el.btnSpeed.addEventListener('click', () => {
+        state.fast = !state.fast;
+        el.btnSpeed.textContent = state.fast ? '⚡ Fast' : '⚡ Normal';
+      });
+
+      el.btnShuffle.addEventListener('click', () => {
+        state.deck = shuffle(createDeck());
+        animateDeckShuffle();
+        el.hudPrompt.textContent = 'Deck freshly shuffled — think of any card!';
+      });
+
+      el.btnStart.addEventListener('click', () => {
+        state.round = 0;
+        dealRound();
+      });
+
+      el.btnReset.addEventListener('click', resetGame);
+      el.btnPlayAgain.addEventListener('click', resetGame);
+
+      el.btnNotMine.addEventListener('click', () => {
+        el.hudPrompt.textContent = 'Impossible! Check your 4 section picks & try again to win ₹5,000.';
+        el.btnNotMine.disabled = true;
+      });
+
+      el.btnPrize.addEventListener('click', openWalletModal);
+      el.btnWallet.addEventListener('click', openWalletModal);
+      el.btnCloseWallet.addEventListener('click', closeWalletModal);
+      el.walletBackdrop.addEventListener('click', closeWalletModal);
+
+      el.withdrawForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const holder = el.accHolder.value.trim();
+        const account = el.accNumber.value.replace(/\s+/g, '');
+        const ifsc = el.accIfsc.value.trim().toUpperCase();
+        el.accIfsc.value = ifsc;
+
+        if (holder.length < 2) {
+          showWithdrawMsg('Please enter valid Account Holder Name.', 'error');
+          return;
+        }
+        if (!/^\d{9,18}$/.test(account)) {
+          showWithdrawMsg('Account Number must be 9 to 18 digits.', 'error');
+          return;
+        }
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+          showWithdrawMsg('Enter a valid 11-character IFSC Code (e.g. SBIN0001234).', 'error');
+          return;
+        }
+        if (wallet.balance < 5000) {
+          showWithdrawMsg(
+            'Insufficient wallet balance (₹0). Defeat our game to win ₹5,000 first!',
+            'error'
+          );
+          return;
+        }
+
+        wallet.balance -= 5000;
+        wallet.requests.unshift({
+          amount: 5000,
+          holder,
+          last4: account.slice(-4),
+          ifsc,
+          status: 'Pending Verification',
+        });
+        saveWallet();
+        renderWalletUI();
+        el.withdrawForm.reset();
+        showWithdrawMsg(
+          'Withdraw request saved (Pending Verification). Live bank payouts require server verification.',
+          'success'
+        );
+      });
+
+      const btnRotateLock = document.getElementById('btn-rotate-lock');
+      if (btnRotateLock) {
+        btnRotateLock.addEventListener('click', async () => {
+          try {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape');
+            }
+          } catch (_) {
+            // Browser requires manual device rotation (e.g., iOS Safari)
+          }
+        });
+      }
+
+      renderWalletUI();
+      renderPhaseChrome();
+    })();
+  </script>
+</body>
+</html>

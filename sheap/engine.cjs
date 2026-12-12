@@ -1,0 +1,857 @@
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SheapEngine = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const SUITS = [
+    { id: 'spades', symbol: '♠', name: 'Hukum', color: 'black' },
+    { id: 'hearts', symbol: '♥', name: 'Paan', color: 'red' },
+    { id: 'diamonds', symbol: '♦', name: 'Eet', color: 'red' },
+    { id: 'clubs', symbol: '♣', name: 'Chidi', color: 'black' },
+  ];
+
+  const RANKS = [
+    { rank: 'A', value: 1 },
+    { rank: '2', value: 2 },
+    { rank: '3', value: 3 },
+    { rank: '4', value: 4 },
+    { rank: '5', value: 5 },
+    { rank: '6', value: 6 },
+    { rank: '7', value: 7 },
+    { rank: '8', value: 8 },
+    { rank: '9', value: 9 },
+    { rank: '10', value: 10 },
+    { rank: 'J', value: 11 },
+    { rank: 'Q', value: 12 },
+    { rank: 'K', value: 13 },
+  ];
+
+  function teamOf(seat) {
+    return seat % 2 === 0 ? 'A' : 'B';
+  }
+
+  function partnerOf(seat) {
+    return (seat + 2) % 4;
+  }
+
+  function nextSeat(seat) {
+    // Anti-clockwise: 0 (South) -> 1 (East) -> 2 (North) -> 3 (West) -> 0
+    return (seat + 1) % 4;
+  }
+
+  function createDeck() {
+    const deck = [];
+    for (const s of SUITS) {
+      for (const r of RANKS) {
+        deck.push({
+          id: `${r.rank}-${s.id}`,
+          rank: r.rank,
+          value: r.value,
+          suit: s.id,
+          symbol: s.symbol,
+          color: s.color,
+        });
+      }
+    }
+    return deck;
+  }
+
+  function shuffle(items, rng = Math.random) {
+    const copy = [...items];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+    }
+    return copy;
+  }
+
+  /**
+   * Returns the point value of a card given the chosen point suit ('spades'|'hearts'|'diamonds'|'clubs').
+   * Total across all 52 cards is always 100:
+   * - Chosen suit: 1..13 (sum = 91)
+   * - Other 3 Aces: 1 each (sum = 3)
+   * - 10 of Diamonds (Eet ka 10) = 6, OR if Diamonds is chosen, 10 of Spades (Hukum ka 10) = 6.
+   */
+  function getCardPoints(card, pointSuit) {
+    if (card.suit === pointSuit) return card.value;
+    if (card.rank === 'A') return 1;
+    if (pointSuit === 'diamonds') {
+      if (card.suit === 'spades' && card.rank === '10') return 6;
+    } else {
+      if (card.suit === 'diamonds' && card.rank === '10') return 6;
+    }
+    return 0;
+  }
+
+  function isSpecialTen(card, pointSuit) {
+    if (pointSuit === 'diamonds') {
+      return card.suit === 'spades' && card.rank === '10';
+    }
+    return card.suit === 'diamonds' && card.rank === '10';
+  }
+
+  function sumPoints(cards, pointSuit) {
+    let total = 0;
+    for (const c of cards) total += getCardPoints(c, pointSuit);
+    return total;
+  }
+
+  /**
+   * Finds all subsets of `cards` (by array index) whose `value` sums to `target`.
+   */
+  function findSubsetsSummingTo(cards, target) {
+    const results = [];
+    function dfs(idx, sum, picked) {
+      if (sum === target && picked.length > 0) {
+        results.push([...picked]);
+        return;
+      }
+      if (sum >= target || idx >= cards.length) return;
+      // Include
+      picked.push(idx);
+      dfs(idx + 1, sum + cards[idx].value, picked);
+      picked.pop();
+      // Exclude
+      dfs(idx + 1, sum, picked);
+    }
+    dfs(0, 0, []);
+    return results;
+  }
+
+  /**
+   * Given loose pool cards and target value `T`, finds the disjoint collection of subsets
+   * summing to `T` that captures the most cards (preferring higher point value).
+   */
+  function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+    const subsets = findSubsetsSummingTo(loosePool, target);
+    if (subsets.length === 0) return [];
+
+    // Deduplicate bitmasks for speed
+    const maskMap = new Map();
+    for (const sub of subsets) {
+      let mask = 0;
+      let pts = 0;
+      for (const idx of sub) {
+        mask |= 1 << idx;
+        pts += getCardPoints(loosePool[idx], pointSuit);
+      }
+      if (!maskMap.has(mask)) {
+        maskMap.set(mask, { mask, indices: sub, count: sub.length, pts });
+      }
+    }
+    const items = [...maskMap.values()];
+
+    let bestMask = 0;
+    let bestScore = -1;
+    let bestIndices = [];
+
+    function search(i, usedMask, accIndices, accCount, accPts) {
+      const score = accPts * 100 + accCount;
+      if (score > bestScore && accCount > 0) {
+        bestScore = score;
+        bestMask = usedMask;
+        bestIndices = [...accIndices];
+      }
+      for (let k = i; k < items.length; k++) {
+        if ((usedMask & items[k].mask) === 0) {
+          search(
+            k + 1,
+            usedMask | items[k].mask,
+            accIndices.concat(items[k].indices),
+            accCount + items[k].count,
+            accPts + items[k].pts
+          );
+        }
+      }
+    }
+
+    search(0, 0, [], 0, 0);
+    return bestIndices.sort((a, b) => a - b);
+  }
+
+  /**
+   * Simulates the initial Jack (J) draw starting anti-clockwise from seat 0.
+   * Returns the seat index of the first player to receive a Jack, plus the draw log.
+   */
+  function drawForFirstDealer(rng = Math.random) {
+    const deck = shuffle(createDeck(), rng);
+    const draws = [];
+    for (let i = 0; i < deck.length; i++) {
+      const seat = i % 4;
+      const card = deck[i];
+      draws.push({ seat, card });
+      if (card.rank === 'J') {
+        return { dealer: seat, draws };
+      }
+    }
+    return { dealer: 0, draws };
+  }
+
+  /**
+   * Deals the opening 4 cards to bidder (right of dealer) and 4 to the pool.
+   * Ensures the bidder receives at least one card >= 9 so they can call a Ghar.
+   */
+  function prepareRoundDeal(dealer, pointSuit, rng = Math.random) {
+    let deck;
+    let bidderHand;
+    let pool;
+    let bidder = nextSeat(dealer);
+    let attempts = 0;
+
+    do {
+      deck = shuffle(createDeck(), rng);
+      bidderHand = [];
+      pool = [];
+      for (let i = 0; i < 4; i++) {
+        bidderHand.push(deck[i * 2]);
+        pool.push(deck[i * 2 + 1]);
+      }
+      attempts++;
+    } while (!bidderHand.some((c) => c.value >= 9) && attempts < 50);
+
+    return {
+      dealer,
+      bidder,
+      pointSuit,
+      deck: deck.slice(8), // 44 cards remaining
+      hands: {
+        0: bidder === 0 ? bidderHand : [],
+        1: bidder === 1 ? bidderHand : [],
+        2: bidder === 2 ? bidderHand : [],
+        3: bidder === 3 ? bidderHand : [],
+      },
+      poolLoose: pool, // Closed until bidder announces Ghar call
+      poolOpen: false,
+      ghars: [], // Max 2 active Ghars: { id, value, cards, ownerTeam, isPakka, hasShamil }
+      bidValue: null,
+      openingMoveDone: false,
+      captured: { A: [], B: [] },
+      sheaps: { A: 0, B: 0 },
+      lastCaptureTeam: null,
+      turn: bidder,
+      nextGharId: 1,
+      roundOver: false,
+    };
+  }
+
+  /**
+   * Deals the remaining 44 cards after the bidder's opening move:
+   * Each of the other 3 players receives 12 cards total; the bidder receives 8 more (12 total dealt).
+   */
+  function dealRemainingCards(roundState) {
+    let ptr = 0;
+    const order = [
+      nextSeat(roundState.bidder),
+      nextSeat(nextSeat(roundState.bidder)),
+      roundState.dealer,
+      roundState.bidder,
+    ];
+    // Cycles of 4 cards each (4-4-4-4, 4-4-4-4, then 4-4-4 to non-bidders)
+    for (let cycle = 0; cycle < 3; cycle++) {
+      for (const seat of order) {
+        if (cycle === 2 && seat === roundState.bidder) continue;
+        for (let k = 0; k < 4; k++) {
+          roundState.hands[seat].push(roundState.deck[ptr++]);
+        }
+      }
+    }
+    roundState.deck = roundState.deck.slice(ptr);
+    roundState.openingMoveDone = true;
+  }
+
+  /**
+   * Generates all legal moves for `seat` on the current `roundState`.
+   * During opening bid (`!roundState.openingMoveDone`), moves are restricted to `bidValue`.
+   */
+  function getLegalMoves(roundState, seat) {
+    const hand = roundState.hands[seat];
+    const loose = roundState.poolLoose;
+    const ghars = roundState.ghars;
+    const team = teamOf(seat);
+    const pointSuit = roundState.pointSuit;
+    const isOpening = !roundState.openingMoveDone;
+    const bidVal = roundState.bidValue;
+
+    const moves = [];
+
+    const countByValue = {};
+    for (const c of hand) {
+      countByValue[c.value] = (countByValue[c.value] || 0) + 1;
+    }
+
+    for (let hi = 0; hi < hand.length; hi++) {
+      const hc = hand[hi];
+
+      if (isOpening) {
+        // Opening turn: bidder must try to make or collect bidVal, else throw bidVal card
+        if (hc.value === bidVal) {
+          const looseCap = findBestDisjointCapturePartition(loose, bidVal, pointSuit);
+          if (looseCap.length > 0) {
+            const isSheap =
+              looseCap.length === loose.length && ghars.length === 0 && !isLastTurn(roundState);
+            moves.push({
+              type: 'capture',
+              handIndex: hi,
+              handCard: hc,
+              capturedLooseIndices: looseCap,
+              capturedGharIds: [],
+              isSheap,
+            });
+          }
+          // If player holds 2+ of bidVal AND loose cards sum to bidVal, can also Upar/Build Ghar
+          if (countByValue[bidVal] >= 2 && looseCap.length > 0) {
+            moves.push({
+              type: 'build_ghar',
+              handIndex: hi,
+              handCard: hc,
+              gharValue: bidVal,
+              usedLooseIndices: looseCap,
+              isUpar: true,
+            });
+          }
+          if (looseCap.length === 0) {
+            moves.push({
+              type: 'throw',
+              handIndex: hi,
+              handCard: hc,
+            });
+          }
+        } else {
+          // Non-bidVal card used to build a Ghar of value `bidVal`
+          const needed = bidVal - hc.value;
+          if (needed > 0 && countByValue[bidVal] >= 1) {
+            const subsets = findSubsetsSummingTo(loose, needed);
+            const seenMasks = new Set();
+            for (const sub of subsets) {
+              const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+              if (seenMasks.has(mask)) continue;
+              seenMasks.add(mask);
+              // Also absorb any other disjoint loose cards that sum to bidVal (like pool's 9)
+              const remainingLoose = loose.map((c, idx) => ({ c, idx })).filter((x) => !sub.includes(x.idx));
+              const extraCapLocal = findBestDisjointCapturePartition(
+                remainingLoose.map((x) => x.c),
+                bidVal,
+                pointSuit
+              );
+              const extraIndices = extraCapLocal.map((li) => remainingLoose[li].idx);
+              moves.push({
+                type: 'build_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharValue: bidVal,
+                usedLooseIndices: [...sub, ...extraIndices].sort((a, b) => a - b),
+                isUpar: false,
+              });
+            }
+          }
+        }
+        continue;
+      }
+
+      // NORMAL TURNS
+      // 1. Capture matching loose cards and/or matching Ghars
+      const looseCap = findBestDisjointCapturePartition(loose, hc.value, pointSuit);
+      const matchingGhars = ghars.filter((g) => g.value === hc.value);
+
+      if (looseCap.length > 0 || matchingGhars.length > 0) {
+        // Primary capture: collect all matching loose + all matching Ghars
+        const gIds = matchingGhars.map((g) => g.id);
+        const clearsTable =
+          looseCap.length === loose.length && gIds.length === ghars.length;
+        moves.push({
+          type: 'capture',
+          handIndex: hi,
+          handCard: hc,
+          capturedLooseIndices: looseCap,
+          capturedGharIds: gIds,
+          isSheap: clearsTable && !isLastTurn(roundState),
+        });
+
+        // If there's both looseCap and a Full Partner Ghar of same value, allow capturing ONLY loose
+        if (looseCap.length > 0 && matchingGhars.some((g) => g.ownerTeam === team)) {
+          moves.push({
+            type: 'capture',
+            handIndex: hi,
+            handCard: hc,
+            capturedLooseIndices: looseCap,
+            capturedGharIds: [],
+            isSheap: false,
+          });
+        }
+      }
+
+      // 2. Build a new Ghar (9..13) if < 2 active Ghars and player holds another card of target value
+      if (ghars.length < 2) {
+        for (let target = 9; target <= 13; target++) {
+          const copiesOfTarget = countByValue[target] || 0;
+          if (hc.value === target) {
+            if (copiesOfTarget >= 2 && looseCap.length > 0 && !ghars.some((g) => g.value === target)) {
+              moves.push({
+                type: 'build_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharValue: target,
+                usedLooseIndices: looseCap,
+                isUpar: true,
+              });
+            }
+          } else if (copiesOfTarget >= 1 && !ghars.some((g) => g.value === target)) {
+            const needed = target - hc.value;
+            if (needed > 0) {
+              const subsets = findSubsetsSummingTo(loose, needed);
+              const seenMasks = new Set();
+              for (const sub of subsets) {
+                const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+                if (seenMasks.has(mask)) continue;
+                seenMasks.add(mask);
+                moves.push({
+                  type: 'build_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharValue: target,
+                  usedLooseIndices: sub.sort((a, b) => a - b),
+                  isUpar: false,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Add to an existing Ghar (Upar, Shamil, Toda, or Upgrade Kacha Ghar)
+      for (const g of ghars) {
+        // Upar: place same-rank card onto Ghar while holding at least 1 more copy in hand
+        if (hc.value === g.value && countByValue[g.value] >= 2) {
+          moves.push({
+            type: 'add_to_ghar',
+            handIndex: hi,
+            handCard: hc,
+            gharId: g.id,
+            usedLooseIndices: [],
+            mode: g.ownerTeam === team ? 'upar' : 'upar',
+            newTargetValue: g.value,
+          });
+        }
+
+        // Add hc + loose subset summing to g.value (e.g., pool 4 + hand 8 into Q=12 Ghar!)
+        if (hc.value < g.value && g.ownerTeam === team) {
+          const needed = g.value - hc.value;
+          const subsets = findSubsetsSummingTo(loose, needed);
+          const seenMasks = new Set();
+          for (const sub of subsets) {
+            const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+            if (seenMasks.has(mask)) continue;
+            seenMasks.add(mask);
+            // Option: Toda (just add)
+            moves.push({
+              type: 'add_to_ghar',
+              handIndex: hi,
+              handCard: hc,
+              gharId: g.id,
+              usedLooseIndices: sub.sort((a, b) => a - b),
+              mode: 'toda',
+              newTargetValue: g.value,
+            });
+            // Option: Shamil (ONLY available if player holds a card of value g.value!)
+            if (countByValue[g.value] >= 1) {
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: sub.sort((a, b) => a - b),
+                mode: 'shamil',
+                newTargetValue: g.value,
+              });
+            }
+          }
+        }
+
+        // Upgrade Kacha (unlocked) Ghar to higher target V (9..13) if player holds V
+        if (!g.isPakka) {
+          const combined = g.value + hc.value;
+          if (combined >= 9 && combined <= 13 && combined > g.value && countByValue[combined] >= 1) {
+            if (!ghars.some((other) => other.id !== g.id && other.value === combined)) {
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: [],
+                mode: 'upgrade',
+                newTargetValue: combined,
+              });
+            }
+          }
+        }
+      }
+
+      // 4. Throw (Discard)
+      moves.push({
+        type: 'throw',
+        handIndex: hi,
+        handCard: hc,
+      });
+    }
+
+    // Fallback safety: if opening bid somehow had no matching move, allow throwing bid card (or any card)
+    if (moves.length === 0 && hand.length > 0) {
+      moves.push({ type: 'throw', handIndex: 0, handCard: hand[0] });
+    }
+
+    return moves;
+  }
+
+  function isLastTurn(roundState) {
+    if (!roundState.openingMoveDone) return false;
+    const totalLeft =
+      roundState.hands[0].length +
+      roundState.hands[1].length +
+      roundState.hands[2].length +
+      roundState.hands[3].length;
+    return totalLeft === 1;
+  }
+
+  /**
+   * Executes a move on `roundState` (mutating in-place and returning a structured event log).
+   */
+  function applyMove(roundState, seat, move) {
+    const hand = roundState.hands[seat];
+    const team = teamOf(seat);
+    const [playedCard] = hand.splice(move.handIndex, 1);
+
+    let event = { seat, team, type: move.type, card: playedCard, isSheap: false };
+
+    if (move.type === 'capture') {
+      const capturedCards = [playedCard];
+      const capSet = new Set(move.capturedLooseIndices);
+      const remainingLoose = [];
+      roundState.poolLoose.forEach((c, idx) => {
+        if (capSet.has(idx)) capturedCards.push(c);
+        else remainingLoose.push(c);
+      });
+      roundState.poolLoose = remainingLoose;
+
+      const gharSet = new Set(move.capturedGharIds);
+      const remainingGhars = [];
+      for (const g of roundState.ghars) {
+        if (gharSet.has(g.id)) {
+          capturedCards.push(...g.cards);
+        } else {
+          remainingGhars.push(g);
+        }
+      }
+      roundState.ghars = remainingGhars;
+
+      roundState.captured[team].push(...capturedCards);
+      roundState.lastCaptureTeam = team;
+
+      if (move.isSheap && roundState.poolLoose.length === 0 && roundState.ghars.length === 0) {
+        roundState.sheaps[team] += 1;
+        event.isSheap = true;
+      }
+      event.capturedCount = capturedCards.length;
+    } else if (move.type === 'build_ghar') {
+      const gharCards = [playedCard];
+      const usedSet = new Set(move.usedLooseIndices);
+      const remainingLoose = [];
+      roundState.poolLoose.forEach((c, idx) => {
+        if (usedSet.has(idx)) gharCards.push(c);
+        else remainingLoose.push(c);
+      });
+      roundState.poolLoose = remainingLoose;
+
+      roundState.ghars.push({
+        id: roundState.nextGharId++,
+        value: move.gharValue,
+        cards: gharCards,
+        ownerTeam: team,
+        isPakka: Boolean(move.isUpar),
+        hasShamil: false,
+      });
+      event.gharValue = move.gharValue;
+      event.isUpar = Boolean(move.isUpar);
+    } else if (move.type === 'add_to_ghar') {
+      const ghar = roundState.ghars.find((g) => g.id === move.gharId);
+      const usedSet = new Set(move.usedLooseIndices);
+      const addedCards = [playedCard];
+      const remainingLoose = [];
+      roundState.poolLoose.forEach((c, idx) => {
+        if (usedSet.has(idx)) addedCards.push(c);
+        else remainingLoose.push(c);
+      });
+      roundState.poolLoose = remainingLoose;
+
+      ghar.cards.push(...addedCards);
+      if (move.mode === 'upar' || move.mode === 'shamil') {
+        ghar.isPakka = true;
+        if (move.mode === 'shamil') ghar.hasShamil = true;
+      }
+      if (move.mode === 'upgrade') {
+        ghar.value = move.newTargetValue;
+        ghar.ownerTeam = team;
+        ghar.isPakka = false;
+      }
+      event.mode = move.mode;
+      event.gharValue = ghar.value;
+    } else if (move.type === 'throw') {
+      roundState.poolLoose.push(playedCard);
+    }
+
+    // If this was the bidder's opening move, deal the remaining 44 cards
+    if (!roundState.openingMoveDone) {
+      dealRemainingCards(roundState);
+    }
+
+    // Advance turn anti-clockwise
+    roundState.turn = nextSeat(seat);
+
+    // Check if round finished (all hands empty)
+    const remainingCards =
+      roundState.hands[0].length +
+      roundState.hands[1].length +
+      roundState.hands[2].length +
+      roundState.hands[3].length;
+
+    if (remainingCards === 0) {
+      // Sweep remaining loose cards + Ghars to whichever team made the last capture
+      const sweepTeam = roundState.lastCaptureTeam || teamOf(roundState.dealer);
+      if (roundState.poolLoose.length > 0) {
+        roundState.captured[sweepTeam].push(...roundState.poolLoose);
+        roundState.poolLoose = [];
+      }
+      for (const g of roundState.ghars) {
+        roundState.captured[sweepTeam].push(...g.cards);
+      }
+      roundState.ghars = [];
+      roundState.roundOver = true;
+    }
+
+    return event;
+  }
+
+  /**
+   * Computes round results including Sooki (< 20 pts without 6-pt 10) and net Sheap cancellation.
+   * Positive `roundLeadDelta` favors Team A; negative favors Team B.
+   */
+  function scoreRound(roundState) {
+    const ps = roundState.pointSuit;
+    const ptsA = sumPoints(roundState.captured.A, ps);
+    const ptsB = sumPoints(roundState.captured.B, ps);
+    const hasSpecialTenA = roundState.captured.A.some((c) => isSpecialTen(c, ps));
+    const hasSpecialTenB = roundState.captured.B.some((c) => isSpecialTen(c, ps));
+
+    const sookiA = ptsA < 20 && !hasSpecialTenA;
+    const sookiB = ptsB < 20 && !hasSpecialTenB;
+
+    const netSheapsA = Math.max(0, roundState.sheaps.A - roundState.sheaps.B);
+    const netSheapsB = Math.max(0, roundState.sheaps.B - roundState.sheaps.A);
+
+    const scoreA = ptsA * 2 + netSheapsA * 50;
+    const scoreB = ptsB * 2 + netSheapsB * 50;
+
+    // Leader gains (scoreLeader - 100)
+    const roundDeltaA = scoreA > scoreB ? scoreA - 100 : -(scoreB - 100);
+
+    return {
+      ptsA,
+      ptsB,
+      sheapsA: roundState.sheaps.A,
+      sheapsB: roundState.sheaps.B,
+      netSheapsA,
+      netSheapsB,
+      scoreA,
+      scoreB,
+      hasSpecialTenA,
+      hasSpecialTenB,
+      sookiA,
+      sookiB,
+      sookiSavedA: ptsA < 20 && hasSpecialTenA,
+      sookiSavedB: ptsB < 20 && hasSpecialTenB,
+      roundDeltaA,
+    };
+  }
+
+  /**
+   * Strategic AI: picks the Ghar bid (9..13) for the opening 4 cards.
+   * Prefers 0-point ranks or duplicates over exposed point cards.
+   */
+  function chooseAIBid(hand, pointSuit) {
+    const candidates = hand.filter((c) => c.value >= 9);
+    const counts = {};
+    for (const c of hand) counts[c.value] = (counts[c.value] || 0) + 1;
+
+    let bestCard = candidates[0];
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      const pts = getCardPoints(c, pointSuit);
+      const dupes = counts[c.value] || 1;
+      // Strongly prefer 0-point cards and duplicate ranks; penalize exposing high point cards
+      const score = dupes * 30 - pts * 4 + c.value * 0.2;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCard = c;
+      }
+    }
+    return bestCard.value;
+  }
+
+  /**
+   * Strategic AI: evaluates all legal moves considering Sheap risk, point conservation,
+   * partner Ghar Shamil/Upar signaling, and avoiding leaving 1 loose card on the table.
+   */
+  function chooseAIMove(roundState, seat) {
+    const moves = getLegalMoves(roundState, seat);
+    if (moves.length <= 1) return moves[0];
+
+    const team = teamOf(seat);
+    const ps = roundState.pointSuit;
+    const hand = roundState.hands[seat];
+    const loose = roundState.poolLoose;
+    const ghars = roundState.ghars;
+    const handLen = hand.length;
+
+    const countByValue = {};
+    for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
+
+    // Count how many copies of each rank are already visibly accounted for (hand + pool + ghars + captured)
+    const knownCountByValue = { ...countByValue };
+    for (const c of loose) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+    for (const g of ghars) {
+      for (const c of g.cards) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+    }
+    for (const c of roundState.captured.A) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+    for (const c of roundState.captured.B) knownCountByValue[c.value] = (knownCountByValue[c.value] || 0) + 1;
+
+    let bestMove = moves[0];
+    let bestScore = -Infinity;
+
+    for (const m of moves) {
+      let score = 0;
+      const hc = m.handCard;
+      const hcPts = getCardPoints(hc, ps);
+
+      if (m.type === 'capture') {
+        let capPts = hcPts;
+        for (const li of m.capturedLooseIndices) capPts += getCardPoints(loose[li], ps);
+        for (const gid of m.capturedGharIds) {
+          const g = ghars.find((x) => x.id === gid);
+          if (g) capPts += sumPoints(g.cards, ps);
+        }
+
+        if (m.isSheap) score += 500;
+        score += capPts * 6 + m.capturedLooseIndices.length * 2;
+
+        const remainingLooseCount = loose.length - m.capturedLooseIndices.length;
+        const remainingGharsCount = ghars.length - m.capturedGharIds.length;
+        // Avoid leaving just 1 loose card and 0 Ghars (invites opponent Sheap +50!)
+        if (remainingLooseCount === 1 && remainingGharsCount === 0 && !isLastTurn(roundState)) {
+          score -= 95;
+        }
+        // Don't prematurely collect Partner's Pakka/Full Ghar early if few points or more cards left
+        for (const gid of m.capturedGharIds) {
+          const g = ghars.find((x) => x.id === gid);
+          if (g && g.ownerTeam === team && g.isPakka && handLen > 3 && !m.isSheap) {
+            score -= 60;
+          }
+          if (g && g.ownerTeam !== team) {
+            score += 45; // Breaking/capturing opponent's Ghar is great!
+          }
+        }
+      } else if (m.type === 'build_ghar') {
+        let poolPts = 0;
+        for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
+        const remainingLooseCount = loose.length - m.usedLooseIndices.length;
+
+        score += 42 + poolPts * 4 + m.usedLooseIndices.length * 4;
+        if (m.isUpar) score += 28; // Locks Ghar immediately!
+        if (hcPts > 0 && !m.isUpar) {
+          // Putting a point card into our own Ghar is safe if we control it, slightly risky if Kacha
+          score += 5;
+        }
+        if (remainingLooseCount === 1 && ghars.length === 0) {
+          // Building a Ghar leaves 1 Ghar + 1 loose card (not 1 card alone, though still slightly risky)
+          score -= 10;
+        }
+      } else if (m.type === 'add_to_ghar') {
+        let loosePts = 0;
+        for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
+        const g = ghars.find((x) => x.id === m.gharId);
+
+        if (m.mode === 'shamil') {
+          score += 92 + (hcPts + loosePts) * 4; // Signal FULL Ghar to partner!
+        } else if (m.mode === 'upar') {
+          score += 80 + hcPts * 3;
+        } else if (m.mode === 'toda') {
+          score += 55 + (hcPts + loosePts) * 4;
+          if (g && g.isPakka) score += 20; // Safe dump into full Ghar!
+        } else if (m.mode === 'upgrade') {
+          score += 65 + hcPts * 3;
+        }
+      } else if (m.type === 'throw') {
+        const outsideCopies = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
+        score -= 40;
+        // Strongly avoid throwing point cards!
+        score -= hcPts * 18;
+        if (isSpecialTen(hc, ps)) score -= 60;
+
+        // If discarding a 0-point duplicate when another copy is a point card, great decoy!
+        if (hcPts === 0 && countByValue[hc.value] >= 2) {
+          score += 22;
+        }
+        // Prefer throwing dead ranks (0 outside copies) when table is empty!
+        if (loose.length === 0 && ghars.length === 0) {
+          score -= outsideCopies * 22;
+          if (outsideCopies === 0) score += 35;
+        } else {
+          score -= outsideCopies * 4;
+        }
+        // Avoid throwing a card that matches any existing Ghar value
+        if (ghars.some((g) => g.value === hc.value)) {
+          score -= 35;
+        }
+        // Avoid throwing a card that helps next player easily build/complete an existing Ghar
+        for (const g of ghars) {
+          const diff = g.value - hc.value;
+          if (diff > 0 && loose.some((lc) => lc.value === diff)) {
+            score -= 18;
+          }
+        }
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = m;
+      }
+    }
+
+    return bestMove;
+  }
+
+  return {
+    SUITS,
+    RANKS,
+    teamOf,
+    partnerOf,
+    nextSeat,
+    createDeck,
+    shuffle,
+    getCardPoints,
+    isSpecialTen,
+    sumPoints,
+    findSubsetsSummingTo,
+    findBestDisjointCapturePartition,
+    drawForFirstDealer,
+    prepareRoundDeal,
+    dealRemainingCards,
+    getLegalMoves,
+    applyMove,
+    scoreRound,
+    chooseAIBid,
+    chooseAIMove,
+  };
+});

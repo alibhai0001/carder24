@@ -84,24 +84,28 @@ function runTests() {
   assert.equal(sim.finalPosition, 18);
   assert.equal(sim.foundCard.id, targetCard.id);
 
-  // 5. Verify index.html inline script syntax, DOM IDs, and trick constants
-  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  // 5. Verify mind-reader/index.html inline script syntax, DOM IDs, and trick constants + root hub links
+  const hubHtml = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.ok(hubHtml.includes('./mind-reader/'), 'Hub must link to ./mind-reader/');
+  assert.ok(hubHtml.includes('./sheap/'), 'Hub must link to ./sheap/');
+
+  const html = fs.readFileSync(new URL('./mind-reader/index.html', import.meta.url), 'utf8');
   const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(scriptMatch, 'index.html must contain an inline <script>');
+  assert.ok(scriptMatch, 'mind-reader/index.html must contain an inline <script>');
   const inlineScript = scriptMatch[1];
-  new vm.Script(inlineScript, { filename: 'index.html' }); // throws on syntax error
-  assert.ok(html.includes('<style>'), 'index.html must contain inline <style>');
+  new vm.Script(inlineScript, { filename: 'mind-reader/index.html' }); // throws on syntax error
+  assert.ok(html.includes('<style>'), 'mind-reader/index.html must contain inline <style>');
   assert.ok(
     inlineScript.includes('TARGET_POSITIONS_FROM_BOTTOM = [2, 3, 3, 3]'),
-    'index.html must use [2, 3, 3, 3] bottom positions'
+    'mind-reader/index.html must use [2, 3, 3, 3] bottom positions'
   );
   assert.ok(
     inlineScript.includes('FINAL_REVEAL_POSITION = 18'),
-    'index.html must reveal 18th card'
+    'mind-reader/index.html must reveal 18th card'
   );
   const idMatches = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of idMatches) {
-    assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in index.html`);
+    assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in mind-reader/index.html`);
   }
 
   console.log('ALL VERIFICATION CHECKS PASSED!');

@@ -5,6 +5,6 @@
   "private": true,
   "scripts": {
     "start": "python -m http.server 8080",
-    "test": "node verify.mjs"
+    "test": "node verify.mjs && node sheap/verify-sheap.mjs"
   }
 }
