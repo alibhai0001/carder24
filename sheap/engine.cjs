@@ -443,17 +443,42 @@
 
       // 3. Add to an existing Ghar (Upar, Shamil, Toda, or Upgrade Kacha Ghar)
       for (const g of ghars) {
-        // Upar: place same-rank card onto Ghar while holding at least 1 more copy in hand
-        if (hc.value === g.value && countByValue[g.value] >= 2) {
-          moves.push({
-            type: 'add_to_ghar',
-            handIndex: hi,
-            handCard: hc,
-            gharId: g.id,
-            usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
-            mode: 'upar',
-            newTargetValue: g.value,
-          });
+        // Upar / Shamil with g.value card onto an existing Ghar:
+        // - Partner's Ghar: 1 copy allows Upar; 2+ copies (double) allows Shamil (Full Ghar) OR Upar!
+        // - Opponent's Ghar: requires 2+ copies for Upar.
+        if (hc.value === g.value) {
+          if (g.ownerTeam === team) {
+            moves.push({
+              type: 'add_to_ghar',
+              handIndex: hi,
+              handCard: hc,
+              gharId: g.id,
+              usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
+              mode: 'upar',
+              newTargetValue: g.value,
+            });
+            if (countByValue[g.value] >= 2) {
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
+                mode: 'shamil',
+                newTargetValue: g.value,
+              });
+            }
+          } else if (countByValue[g.value] >= 2) {
+            moves.push({
+              type: 'add_to_ghar',
+              handIndex: hi,
+              handCard: hc,
+              gharId: g.id,
+              usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
+              mode: 'upar',
+              newTargetValue: g.value,
+            });
+          }
         }
 
         // Add hc + loose subset summing to g.value (e.g., pool 4 + hand 8 into Q=12 Ghar!)
@@ -476,8 +501,8 @@
               mode: 'toda',
               newTargetValue: g.value,
             });
-            // Option: Shamil (ONLY available if player holds a card of value g.value!)
-            if (countByValue[g.value] >= 1) {
+            // Option: Shamil ONLY if player holds double (2+ copies) of g.value!
+            if (countByValue[g.value] >= 2) {
               moves.push({
                 type: 'add_to_ghar',
                 handIndex: hi,
@@ -839,19 +864,32 @@
         }
       } else if (m.type === 'throw') {
         const outsideCopies = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
-        score -= 40;
-        // Strongly avoid throwing point cards!
-        score -= hcPts * 18;
-        if (isSpecialTen(hc, ps)) score -= 60;
+        score -= 40 + hcPts * 20;
+        if (isSpecialTen(hc, ps)) score -= 70;
 
-        // If discarding a 0-point duplicate when another copy is a point card, great decoy!
+        // Discarding a 0-point duplicate when another copy is a point card is a safe decoy
         if (hcPts === 0 && countByValue[hc.value] >= 2) {
-          score += 22;
+          score += 24;
         }
-        // Prefer throwing dead ranks (0 outside copies) when table is empty!
+        // Throwing onto empty table: prefer dead ranks (0 outside copies) & avoid high cards blindly
         if (loose.length === 0 && ghars.length === 0) {
-          score -= outsideCopies * 22;
-          if (outsideCopies === 0) score += 35;
+          score -= outsideCopies * 26;
+          if (outsideCopies === 0) score += 45;
+          if (hc.value >= 11 && hcPts > 0) score -= 30;
+        } else if (loose.length === 1 && ghars.length === 0) {
+          // 1 loose card on table (e.g. 9 after Sheap):
+          // Throwing hc where (loose[0] + hc <= 13) risks a 2-card Sheap if (loose[0]+hc) is outside!
+          // Throwing hc where (loose[0] + hc > 13) blocks any single-card Sheap — prefer 0-pt cards for 14+!
+          const pairSum = loose[0].value + hc.value;
+          if (pairSum <= 13) {
+            const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
+            if (outsidePair > 0) {
+              score -= 140 + outsidePair * 55;
+            }
+          } else {
+            score += 85;
+          }
+          score -= outsideCopies * 4;
         } else {
           score -= outsideCopies * 4;
         }

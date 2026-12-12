@@ -253,6 +253,75 @@ function runTests() {
   assert.equal(queenMoves.length, 1, 'Holding single Q♠ with 12 Ghar on table can only collect it');
   assert.equal(queenMoves[0].type, 'capture');
 
+  // 4e. Verify Shamil requires double (2+ copies) while 1 copy on Partner's Ghar only allows Upar/Collect
+  const partnerGharState = {
+    dealer: 1,
+    bidder: 2,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('Q-hearts')], // Only 1 Queen!
+      1: [pick('2-spades')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('7-clubs'), pick('5-diamonds')],
+        ownerTeam: 'A', // Partner's Ghar!
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const singleQMoves = getLegalMoves(partnerGharState, 0);
+  assert.equal(singleQMoves.some((m) => m.mode === 'shamil'), false, 'Single Q cannot call Shamil');
+  assert.equal(singleQMoves.some((m) => m.mode === 'upar'), true, 'Single Q can still Upar on Partner Ghar');
+
+  partnerGharState.hands[0].push(pick('Q-clubs')); // Now double Q (2 copies)!
+  const doubleQMoves = getLegalMoves(partnerGharState, 0);
+  assert.equal(doubleQMoves.some((m) => m.mode === 'shamil'), true, 'Double Q must unlock Shamil');
+
+  // 4f. Verify post-Sheap lone 9 on pool: AI picks 0-pt 6♥ (9+6=15 > 13) over 4♦ (9+4=13) or 12-pt Q♠
+  const loneNineState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('4-diamonds'), pick('6-hearts'), pick('Q-spades')],
+      1: [pick('2-spades')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('9-clubs')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 9,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const bestAfterNine = chooseAIMove(loneNineState, 0);
+  assert.equal(bestAfterNine.type, 'throw');
+  assert.equal(bestAfterNine.handCard.id, '6-hearts', 'Must throw 0-pt 6♥ (15 > 13) over 4♦ (13 risk) or Q♠ (12 pts)');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

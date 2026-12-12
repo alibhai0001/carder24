@@ -350,9 +350,20 @@
     }
     .ghar-cards-row {
       display: flex;
+      flex-direction: column;
       align-items: center;
+      padding-top: 2px;
     }
-    .ghar-cards-row .play-card + .play-card { margin-left: -28px; }
+    .ghar-cards-row .play-card + .play-card { margin-top: -52px; }
+    .ghar-buried-cap {
+      width: 48px;
+      height: 10px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(135deg, #1d3557, #0f172a);
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      margin-bottom: -4px;
+      box-shadow: 0 -2px 0 rgba(203, 213, 225, 0.55);
+    }
 
     .loose-row {
       display: flex;
@@ -562,6 +573,8 @@
         gap: 3px;
       }
       .play-card { width: 40px; height: 58px; padding: 3px; }
+      .ghar-cards-row .play-card + .play-card { margin-top: -40px; }
+      .ghar-buried-cap { width: 38px; height: 8px; }
       .card-corner { font-size: 0.68rem; }
       .card-mid { font-size: 1.05rem; }
       .human-hand { height: 68px; }
@@ -1027,16 +1040,39 @@
           }
 
           for (const g of ghars) {
-            if (hc.value === g.value && countByValue[g.value] >= 2) {
-              moves.push({
-                type: 'add_to_ghar',
-                handIndex: hi,
-                handCard: hc,
-                gharId: g.id,
-                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                mode: 'upar',
-                newTargetValue: g.value,
-              });
+            if (hc.value === g.value) {
+              if (g.ownerTeam === team) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                  mode: 'upar',
+                  newTargetValue: g.value,
+                });
+                if (countByValue[g.value] >= 2) {
+                  moves.push({
+                    type: 'add_to_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharId: g.id,
+                    usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                    mode: 'shamil',
+                    newTargetValue: g.value,
+                  });
+                }
+              } else if (countByValue[g.value] >= 2) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                  mode: 'upar',
+                  newTargetValue: g.value,
+                });
+              }
             }
             if (hc.value < g.value && g.ownerTeam === team) {
               const needed = g.value - hc.value;
@@ -1056,7 +1092,7 @@
                   mode: 'toda',
                   newTargetValue: g.value,
                 });
-                if (countByValue[g.value] >= 1) {
+                if (countByValue[g.value] >= 2) {
                   moves.push({
                     type: 'add_to_ghar',
                     handIndex: hi,
@@ -1328,12 +1364,22 @@
             else score += 68 + hcPts * 3;
           } else {
             const outside = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
-            score -= 40 + hcPts * 18;
-            if (isSpecialTen(hc, ps)) score -= 60;
+            score -= 40 + hcPts * 20;
+            if (isSpecialTen(hc, ps)) score -= 70;
             if (hcPts === 0 && countByValue[hc.value] >= 2) score += 24;
             if (loose.length === 0 && ghars.length === 0) {
               score -= outside * 26;
               if (outside === 0) score += 45;
+              if (hc.value >= 11 && hcPts > 0) score -= 30;
+            } else if (loose.length === 1 && ghars.length === 0) {
+              const pairSum = loose[0].value + hc.value;
+              if (pairSum <= 13) {
+                const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
+                if (outsidePair > 0) score -= 140 + outsidePair * 55;
+              } else {
+                score += 85;
+              }
+              score -= outside * 4;
             } else {
               score -= outside * 4;
             }
@@ -1526,21 +1572,27 @@
           }
         }
 
-        // Pool rendering
+        // Pool rendering (Ghar shows only last 4 cards stacked vertically; older cards buried underneath)
         el.poolContents.innerHTML = '';
         for (const g of rs.ghars) {
           const pakka = isGharPakka(g);
-          const gSum = g.cards.reduce((s, c) => s + c.value, 0);
           const gBox = document.createElement('div');
           gBox.className = `ghar-box ${g.ownerTeam === 'A' ? 'team-a-border' : 'team-b-border'}`;
           const lbl = document.createElement('div');
           lbl.className = 'ghar-label';
           lbl.textContent = `🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam} • ${
-            pakka ? (g.hasShamil ? `PAKKA Shamil (${gSum})` : `PAKKA (${gSum})`) : `KACHA (${gSum})`
+            pakka ? (g.hasShamil ? 'SHAMIL (FULL)' : 'PAKKA') : 'KACHA'
           }`;
           const row = document.createElement('div');
           row.className = 'ghar-cards-row';
-          for (const c of g.cards) row.appendChild(renderCardEl(c, false));
+          if (g.cards.length > 4) {
+            const buried = document.createElement('div');
+            buried.className = 'ghar-buried-cap';
+            buried.title = 'Older cards hidden underneath';
+            row.appendChild(buried);
+          }
+          const visibleCards = g.cards.slice(-4);
+          for (const c of visibleCards) row.appendChild(renderCardEl(c, false));
           gBox.append(lbl, row);
           el.poolContents.appendChild(gBox);
         }
@@ -1651,7 +1703,7 @@
             : `🏠 Build ${rankLabel(m.gharValue)} Ghar (+ ${looseLabels(m.usedLooseIndices)})`;
         }
         if (m.type === 'add_to_ghar') {
-          if (m.mode === 'shamil') return `🤝 Shamil in ${rankLabel(m.newTargetValue)} Ghar (+ ${looseLabels(m.usedLooseIndices)})`;
+          if (m.mode === 'shamil') return `🤝 Shamil Full ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
           if (m.mode === 'upar') return `⬆ Upar (Pakka ${rankLabel(m.newTargetValue)})`;
           if (m.mode === 'upgrade') return `🔨 Break → ${rankLabel(m.newTargetValue)} (${m.newTargetValue})`;
           return `➕ Toda in ${rankLabel(m.newTargetValue)} Ghar (${m.usedLooseIndices.length ? looseLabels(m.usedLooseIndices) : 'direct'})`;
