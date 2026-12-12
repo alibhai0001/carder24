@@ -366,6 +366,187 @@ function runTests() {
   applyMove(coordState, 0, coordMove);
   assert.equal(coordState.ghars[0].confirmedFull, true, 'Ghar must now be confirmed FULL to both partners');
 
+  // 4h. Thrown 9..13 stays loose (not a Ghar); building a Ghar requires keeping >= 1 card of that Ghar value
+  const throwHighState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('Q-hearts')],
+      1: [pick('Q-clubs'), pick('2-diamonds')],
+      2: [pick('4-hearts'), pick('Q-diamonds')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  applyMove(throwHighState, 0, { type: 'throw', handIndex: 0, handCard: pick('Q-hearts') });
+  assert.equal(throwHighState.ghars.length, 0, 'Thrown Q must NOT become a Ghar');
+  assert.equal(throwHighState.poolLoose.length, 1, 'Thrown Q stays loose in pool');
+  const p1Moves = getLegalMoves(throwHighState, 1);
+  assert.equal(
+    p1Moves.some((m) => m.type === 'build_ghar' && m.gharValue === 12),
+    false,
+    'Holding only 1 Q cannot turn loose Q into a Ghar (must keep >=1 Q in hand)'
+  );
+
+  // 4i. Never throw a Number-Suit (point) card when any 0-pt throw exists (even if point card has 0 outside copies!)
+  const noPointThrowState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('4-spades'), pick('7-hearts')],
+      1: [pick('2-clubs')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 9,
+    openingMoveDone: true,
+    captured: {
+      A: [pick('4-hearts'), pick('4-diamonds'), pick('4-clubs')], // 0 outside copies of 4!
+      B: [],
+    },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const throwChoice = chooseAIMove(noPointThrowState, 0);
+  assert.equal(throwChoice.type, 'throw');
+  assert.equal(throwChoice.handCard.id, '7-hearts', 'Must NEVER throw Number-Suit 4♠ while 0-pt 7♥ exists');
+
+  // 4j. Empty pool discard: holding 3 same cards (only 1 outside) beats a 3-outside 0-pt card
+  const emptyPoolDecoyState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('5-hearts'), pick('5-clubs'), pick('5-diamonds'), pick('8-hearts')],
+      1: [pick('2-clubs')],
+      2: [pick('3-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 9,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const decoyMove = chooseAIMove(emptyPoolDecoyState, 0);
+  assert.equal(decoyMove.type, 'throw');
+  assert.equal(decoyMove.handCard.value, 5, 'On empty table, holding 3 fives (1 outside) is chosen over 8♥ (3 outside)');
+
+  // 4k. Opponent Ghar stealing safely (zero Sheap risk because 2 loose cards remain!)
+  const eatOppGharState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('J-clubs'), pick('3-hearts')],
+      1: [pick('2-clubs')],
+      2: [pick('5-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('4-hearts'), pick('8-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 11,
+        cards: [pick('9-clubs'), pick('2-hearts')],
+        ownerTeam: 'B', // Opponent Ghar with 0 pts yet, but safe to eat!
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 11,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const oppEatMove = chooseAIMove(eatOppGharState, 0);
+  assert.equal(oppEatMove.type, 'capture', 'Must eat Opponent Ghar when safe (2 loose cards remain -> no Sheap)');
+  assert.ok(oppEatMove.capturedGharIds.includes(1));
+
+  // 4l. Partner Chadha (hand + pool -> Partner Ghar) and Breaking Kacha Ghar with pool card
+  const chadhaAndBreakState = {
+    dealer: 1,
+    bidder: 2,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('8-hearts'), pick('2-hearts'), pick('K-clubs')], // 8+loose 4 = 12 (Chadha into Partner Q); 9 Ghar + 2 + loose 2 = 13 (Break K)
+      1: [pick('3-spades')],
+      2: [pick('5-clubs')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('4-diamonds'), pick('2-clubs')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('7-clubs'), pick('5-diamonds'), pick('Q-hearts')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: false,
+      },
+      {
+        id: 2,
+        value: 9,
+        cards: [pick('4-hearts'), pick('5-hearts')],
+        ownerTeam: 'B',
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 3,
+    roundOver: false,
+  };
+  const chadhaLegal = getLegalMoves(chadhaAndBreakState, 0);
+  assert.ok(
+    chadhaLegal.some((m) => m.type === 'add_to_ghar' && m.mode === 'toda' && m.gharId === 1 && m.handCard.id === '8-hearts'),
+    'Must offer Chadha option to add 8♥ + loose 4♦ into Partner Q Ghar even without holding Q'
+  );
+  assert.ok(
+    chadhaLegal.some((m) => m.type === 'add_to_ghar' && m.mode === 'upgrade' && m.gharId === 2 && m.handCard.id === '2-hearts' && m.newTargetValue === 13),
+    'Must allow breaking Kacha 9 Ghar + hand 2♥ + loose 2♣ into 13 (K)'
+  );
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

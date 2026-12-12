@@ -518,18 +518,41 @@
 
         // Upgrade Kacha (unlocked: card sum === ghar.value) Ghar to higher target V (9..13) if player holds V
         if (!isGharPakka(g)) {
-          const combined = g.value + hc.value;
-          if (combined >= 9 && combined <= 13 && combined > g.value && countByValue[combined] >= 1) {
-            if (!ghars.some((other) => other.id !== g.id && other.value === combined)) {
-              moves.push({
-                type: 'add_to_ghar',
-                handIndex: hi,
-                handCard: hc,
-                gharId: g.id,
-                usedLooseIndices: absorbMatchingLoose(loose, [], combined, pointSuit),
-                mode: 'upgrade',
-                newTargetValue: combined,
-              });
+          const baseCombined = g.value + hc.value;
+          if (baseCombined <= 13) {
+            for (let target = Math.max(9, baseCombined); target <= 13; target++) {
+              if (target <= g.value) continue;
+              if ((countByValue[target] || 0) < 1) continue;
+              if (ghars.some((other) => other.id !== g.id && other.value === target)) continue;
+              const neededLoose = target - baseCombined;
+              if (neededLoose === 0) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: absorbMatchingLoose(loose, [], target, pointSuit),
+                  mode: 'upgrade',
+                  newTargetValue: target,
+                });
+              } else {
+                const subsets = findSubsetsSummingTo(loose, neededLoose);
+                const seenMasks = new Set();
+                for (const sub of subsets) {
+                  const mask = sub.reduce((m, idx) => m | (1 << idx), 0);
+                  if (seenMasks.has(mask)) continue;
+                  seenMasks.add(mask);
+                  moves.push({
+                    type: 'add_to_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharId: g.id,
+                    usedLooseIndices: absorbMatchingLoose(loose, sub, target, pointSuit),
+                    mode: 'upgrade',
+                    newTargetValue: target,
+                  });
+                }
+              }
             }
           }
         }
@@ -778,14 +801,17 @@
     if (moves.length <= 1) return moves[0];
 
     const team = teamOf(seat);
+    const oppTeam = team === 'A' ? 'B' : 'A';
     const ps = roundState.pointSuit;
     const hand = roundState.hands[seat];
     const loose = roundState.poolLoose;
     const ghars = roundState.ghars;
     const handLen = hand.length;
     const myTeamPts = sumPoints(roundState.captured[team], ps);
+    const oppTeamPts = sumPoints(roundState.captured[oppTeam], ps);
     const hasMyTen = roundState.captured[team].some((c) => isSpecialTen(c, ps));
-    const sookiRisk = handLen <= 4 && myTeamPts < 22 && !hasMyTen;
+    const sookiRisk = !hasMyTen && myTeamPts < 22 && (handLen <= 5 || oppTeamPts >= 55);
+    const hasZeroPtThrow = moves.some((x) => x.type === 'throw' && getCardPoints(x.handCard, ps) === 0);
 
     const countByValue = {};
     for (const c of hand) countByValue[c.value] = (countByValue[c.value] || 0) + 1;
@@ -834,49 +860,57 @@
         }
 
         if (m.isSheap) {
-          score += 360 + capPts * 4;
+          score += 380 + capPts * 4;
         } else {
           score += capPts * 6 + m.capturedLooseIndices.length * 2;
         }
 
         if (sookiRisk && capPts >= 4) {
-          score += 95;
+          score += 120 + capPts * 4;
         }
 
         const capLooseSet = new Set(m.capturedLooseIndices);
         const remLoose = loose.filter((_, idx) => !capLooseSet.has(idx));
         const capGharSet = new Set(m.capturedGharIds);
         const remGhars = ghars.filter((g) => !capGharSet.has(g.id));
+        const remCount = remLoose.length + remGhars.length;
 
         // CRITICAL SHEAP RISK: leaving 1 single target alone (1 loose card OR 1 Ghar alone!)
-        if (remLoose.length + remGhars.length === 1 && !isLastTurn(roundState)) {
+        let leavesSheapTarget = false;
+        if (remCount === 1 && !isLastTurn(roundState)) {
           const soleVal = remLoose.length === 1 ? remLoose[0].value : remGhars[0].value;
           const outside = Math.max(0, 4 - (knownCountByValue[soleVal] || 0));
           if (outside > 0) {
-            const emergency = (sookiRisk && capPts >= 8) || handLen <= 2;
-            score -= emergency ? outside * 40 : 220 + outside * 90;
+            leavesSheapTarget = true;
+            const emergency = (sookiRisk && capPts >= 6) || handLen <= 2;
+            score -= emergency ? outside * 35 : 340 + outside * 110;
           }
         }
 
-        // Ghar collection discipline & Partner Number-Suit Coordination:
-        // - If we hold a 0-pt card and Number-Suit card of Ghar rank is still out, DON'T collect — Upar instead!
-        // - If we hold the Number-Suit card and Ghar is NOT confirmed Full, collect cleanly before opponents take it!
+        // Ghar collection discipline & Opponent Ghar stealing:
+        // - Steal opponent's Ghar aggressively whenever safe (no 1-target Sheap risk) OR when it scores a Sheap / fights Sooki!
+        // - For own Ghar: let Number-Suit holder collect non-full Ghar; 0-pt holder plays Upar instead!
         for (const gid of m.capturedGharIds) {
           const g = ghars.find((x) => x.id === gid);
           if (!g) continue;
           const gp = sumPoints(g.cards, ps);
           if (g.ownerTeam === team) {
             if (hcPts === 0 && isPointCardStillOut(g.value) && handLen > 1 && !m.isSheap) {
-              score -= 130; // Leave collection for Partner holding Number-Suit card!
-            } else if (hc.suit === ps && !g.confirmedFull && handLen <= 5) {
-              score += 55; // Number-Suit holder collects non-full Ghar safely!
+              score -= 150; // Leave collection for Partner holding Number-Suit card!
+            } else if (hc.suit === ps && !g.confirmedFull && !g.hasShamil && handLen <= 6 && (!leavesSheapTarget || sookiRisk)) {
+              score += 70; // Number-Suit holder collects non-full Ghar safely!
             } else if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
-              score -= g.confirmedFull ? 75 : (gp < 8 ? 90 : 50);
+              score -= g.confirmedFull ? 110 : 85;
             }
-          } else if (gp >= 6 || sookiRisk || m.isSheap) {
-            score += 42;
-          } else if (handLen > 3 && !m.isSheap) {
-            score -= 25;
+          } else {
+            // Opponent's Ghar! Eat it whenever safe or for Sheap/Sooki!
+            if (m.isSheap || !leavesSheapTarget) {
+              score += 75 + gp * 4;
+            } else if (sookiRisk && gp + hcPts >= 5) {
+              score += 65 + gp * 3;
+            } else if (gp <= 2 && handLen > 2) {
+              score -= 40;
+            }
           }
         }
       } else if (m.type === 'build_ghar') {
@@ -885,74 +919,86 @@
         const usedSet = new Set(m.usedLooseIndices);
         const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
 
-        score += 54 + poolPts * 4 + m.usedLooseIndices.length * 4;
+        score += 56 + poolPts * 5 + m.usedLooseIndices.length * 4;
+        if (hcPts > 0 && countByValue[m.gharValue] < 3) score -= hcPts * 2;
         if (m.isUpar) score += 28;
         if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(roundState)) {
           const outside = Math.max(0, 4 - (knownCountByValue[m.gharValue] || 0));
           if (outside > 0) {
-            score -= m.isUpar ? outside * 45 : 140 + outside * 60;
+            const emergencyPool = sookiRisk && poolPts >= 10;
+            if (!emergencyPool) score -= m.isUpar && outside <= 1 ? 50 : 170 + outside * 70;
           }
         }
       } else if (m.type === 'add_to_ghar') {
         let loosePts = 0;
         for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
         const g = ghars.find((x) => x.id === m.gharId);
+        const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || g.hasShamil));
 
         if (m.mode === 'shamil') {
-          score += 102 + (hcPts === 0 ? 35 : -20) + loosePts * 4;
+          score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
         } else if (m.mode === 'upar') {
           if (hc.suit === ps && countByValue[g.value] === 1) {
             score -= 160; // Keep your Number-Suit card to collect, don't burn it on Upar!
           } else {
-            score += 85 + (hcPts === 0 ? 25 : 0);
+            score += 88 + (hcPts === 0 ? 25 : 0);
             if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.length > 0 && !g.confirmedFull) {
-              score += 50; // Signal back after Partner's Shamil -> BOTH know Ghar is Full!
+              score += 55; // Signal back after Partner's Shamil -> BOTH know Ghar is Full!
             }
             if (g && g.ownerTeam === team && isPointCardStillOut(g.value)) {
-              score += 40; // Upar with 0-pt card so Partner with Number-Suit card can collect!
+              score += 42; // Upar with 0-pt card so Partner with Number-Suit card can collect!
             }
           }
         } else if (m.mode === 'toda') {
-          score += 58 + (hcPts + loosePts) * 4;
+          // Chadha on Partner's Ghar: great with 0-pt card or into Confirmed Full Ghar!
+          score += 62 + loosePts * 5 + (gIsFullSafe ? hcPts * 5 : -hcPts * 3);
           if (g && (g.confirmedFull || isGharPakka(g))) score += 32;
         } else if (m.mode === 'upgrade') {
-          score += 68 + hcPts * 3;
+          score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
         }
       } else if (m.type === 'throw') {
         const outsideCopies = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
-        score -= 40 + hcPts * 20;
-        if (isSpecialTen(hc, ps)) score -= 70;
-
-        // Discarding a 0-point duplicate when another copy is a point card is a safe decoy
-        if (hcPts === 0 && countByValue[hc.value] >= 2) {
-          score += 24;
-        }
-        // Throwing onto empty table: prefer dead ranks (0 outside copies) & avoid high cards blindly
-        if (loose.length === 0 && ghars.length === 0) {
-          score -= outsideCopies * 26;
-          if (outsideCopies === 0) score += 45;
-          if (hc.value >= 11 && hcPts > 0) score -= 30;
-        } else if (loose.length === 1 && ghars.length === 0) {
-          const pairSum = loose[0].value + hc.value;
-          if (pairSum <= 13) {
-            const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
-            if (outsidePair > 0) {
-              score -= 140 + outsidePair * 55;
-            }
-          } else {
-            score += 85;
-          }
-          score -= outsideCopies * 4;
+        // STRICT RULE: Never throw a Number-Suit (point) card if a 0-pt throw or safe play exists!
+        if (hcPts > 0 && hasZeroPtThrow) {
+          score -= 520 + hcPts * 35;
+          if (isSpecialTen(hc, ps)) score -= 280;
+          if (hc.value >= 11) score -= 80;
         } else {
-          score -= outsideCopies * 4;
-          // Help Partner collect/build an unseen high Number-Suit card (e.g., Q=12) safely when 2+ loose cards exist
-          if (hcPts === 0 && !hasPointCardInHand(hc.value)) {
-            for (const lc of loose) {
-              const target = lc.value + hc.value;
-              if (target >= 11 && target <= 13 && isPointCardStillOut(target)) {
-                if (ghars.length < 2 || ghars.some((g) => g.value === target && g.ownerTeam === team && !g.confirmedFull)) {
-                  score += 20;
-                  break;
+          score -= 40 + hcPts * 28;
+          if (isSpecialTen(hc, ps)) score -= 120;
+
+          // Discarding a 0-point duplicate when holding multiple copies is a safe decoy
+          if (hcPts === 0 && countByValue[hc.value] >= 2) {
+            score += 24;
+          }
+          if (loose.length === 0 && ghars.length === 0) {
+            // Empty table: strongly prefer 0-outside (100% safe) or 1-outside (e.g. holding 3 of a kind!)
+            if (outsideCopies === 0) score += 110;
+            else if (outsideCopies === 1) score += 45;
+            else score -= outsideCopies * 42;
+            if (outsideCopies >= 2 && hc.value >= 10) score -= hc.value * 2;
+          } else if (loose.length === 1 && ghars.length === 0) {
+            const pairSum = loose[0].value + hc.value;
+            if (pairSum <= 13) {
+              const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
+              if (outsidePair > 0) {
+                score -= 140 + outsidePair * 55;
+              }
+            } else if (hcPts === 0) {
+              score += 85;
+            }
+            score -= outsideCopies * 4;
+          } else {
+            score -= outsideCopies * 4;
+            // Help Partner collect/build an unseen high Number-Suit card (e.g., Q=12) safely when 2+ loose cards exist
+            if (hcPts === 0 && !hasPointCardInHand(hc.value)) {
+              for (const lc of loose) {
+                const target = lc.value + hc.value;
+                if (target >= 11 && target <= 13 && isPointCardStillOut(target)) {
+                  if (ghars.length < 2 || ghars.some((g) => g.value === target && g.ownerTeam === team && !g.confirmedFull)) {
+                    score += 20;
+                    break;
+                  }
                 }
               }
             }
@@ -960,7 +1006,7 @@
         }
         // Avoid throwing a card that matches any existing Ghar value
         if (ghars.some((g) => g.value === hc.value)) {
-          score -= 35;
+          score -= 40;
         }
         // Avoid throwing a card that helps next player easily build/complete an existing Ghar
         for (const g of ghars) {
