@@ -844,6 +844,47 @@ function runTests() {
   const westFull = chooseAIMove(loneGharProtectState, 3);
   assert.equal(westFull.type, 'add_to_ghar', 'Once K Ghar IS Full, West CAN safely put 8♣+5♥ into it!');
 
+  // 4t. Even when a Confirmed Full Team Ghar holds huge points (18 pts!), 0-pt Partner holding ONLY 1 K (K♥)
+  // MUST NOT collect it while You still hold Number-Suit K♠ — plays other card so You can collect with K♠!
+  const partnerLockFullState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-spades'), pick('4-diamonds')],
+      1: [pick('2-clubs')],
+      2: [pick('K-hearts'), pick('3-clubs')], // Partner holds 0-pt K♥ and 3♣!
+      3: [pick('5-diamonds')],
+    },
+    poolLoose: [pick('7-clubs'), pick('8-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('10-diamonds'), pick('8-spades'), pick('K-clubs'), pick('K-diamonds')], // 6 + 8 = 14 pts inside!
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: true,
+        shamilSeats: [0],
+        uparSeats: [2],
+        confirmedFull: true,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 2,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const partnerDecision = chooseAIMove(partnerLockFullState, 2);
+  assert.notEqual(partnerDecision.type, 'capture', '0-pt Partner must NEVER collect Shamil/Full Team Ghar while K♠ is with teammate!');
+  assert.equal(partnerDecision.handCard.id, '3-clubs');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

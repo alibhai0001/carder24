@@ -935,12 +935,24 @@
           const outsideGhar = unseenCopiesOf(g.value);
           const isGharKnownFull = (g.confirmedFull && g.ownerTeam === team) || outsideGhar === 0;
           if (g.ownerTeam === team) {
-            if (!isGharKnownFull && !leavesSheapTarget && (gp >= 6 || (hc.suit === ps && handLen <= 7))) {
+            const partnerLikelyHoldsPoint =
+              hcPts === 0 &&
+              isPointCardStillOut(g.value) &&
+              handLen > 1 &&
+              (g.confirmedFull || (g.shamilSeats && g.shamilSeats.some((s) => teamOf(s) === team)));
+
+            if (partnerLikelyHoldsPoint) {
+              // STRICT: Team confirmed Shamil/Full & Partner holds the Number-Suit card (e.g. K♠)!
+              // 0-pt holder MUST NOT collect (would strand Partner's Number-Suit card!). Play Upar/other card instead!
+              score -= m.isSheap && handLen <= 2 ? 120 : 520 + gp * 10;
+            } else if (hc.suit === ps && !leavesSheapTarget && (handLen <= 6 || !isGharKnownFull)) {
+              score += 95 + gp * 3; // We ARE the Number-Suit card holder & it's safe -> collect cleanly!
+            } else if (!isGharKnownFull && !leavesSheapTarget && gp >= 6 && !(hcPts === 0 && isPointCardStillOut(g.value))) {
               score += 85 + gp * 3; // Safe moment! Grab exposed Number-Suit Ghar before opponent steals it!
-            } else if (hcPts === 0 && isPointCardStillOut(g.value) && gp < 6 && handLen > 1 && !m.isSheap) {
-              score -= 150; // Leave collection for Partner holding Number-Suit card!
+            } else if (hcPts === 0 && isPointCardStillOut(g.value) && handLen > 1 && !m.isSheap) {
+              score -= 260 + gp * 6; // Leave collection for Partner holding Number-Suit card!
             } else if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
-              score -= isGharKnownFull ? 120 : 75;
+              score -= isGharKnownFull ? 180 + gp * 8 : 95;
             }
           } else {
             // Opponent's Ghar! Eat it whenever safe or for Sheap/Sooki!
