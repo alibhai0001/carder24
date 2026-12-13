@@ -1125,6 +1125,133 @@ function runTests() {
     ['2-spades', '3-hearts', '4-diamonds', '9-clubs', '9-diamonds', 'K-spades'].sort()
   );
 
+  // 4z. Partner Shamil into Opponent Ghar & no-proof teammate follow-up (symmetric for both Team A & Team B):
+  // East (Team B, seat 1) builds Q Ghar. Partner (Team A, seat 2) holds ONLY 1 Queen (Q♥) + 4♣ & pool has 8♦.
+  // Partner CAN join Opponent Q Ghar as Shamil by breaking/adding 4♣+8♦; without Q & before Partner joins, seat 0 CANNOT join.
+  // Once Partner IS Shamil in Opponent Q Ghar, seat 0 (even holding 0 Queens!) CAN break/add 5♥+7♣ as Shamil (no proof needed!),
+  // and Ghar records both Partner & You in shamilSeats without triggering false Team B confirmedFull.
+  const oppPartnerShamilState = {
+    dealer: 3,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('5-hearts'), pick('2-clubs')], // NO Queen at all!
+      1: [pick('3-spades'), pick('Q-diamonds')],
+      2: [pick('Q-hearts'), pick('4-clubs')], // Only 1 Queen + 4♣!
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('8-diamonds'), pick('7-clubs')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('9-clubs'), pick('3-hearts')],
+        ownerTeam: 'B',
+        builderSeat: 1,
+        isPakka: false,
+        hasShamil: false,
+        shamilSeats: [],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    finalRoundLastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  assert.equal(
+    getLegalMoves(oppPartnerShamilState, 0).some(
+      (m) => m.type === 'add_to_ghar' && m.gharId === 1 && m.handCard.id === '5-hearts'
+    ),
+    false,
+    'Before any teammate is Shamil and without holding Q, seat 0 cannot break/add into Opponent Q Ghar'
+  );
+  const partnerJoinMove = getLegalMoves(oppPartnerShamilState, 2).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.gharId === 1 && m.handCard.id === '4-clubs'
+  );
+  assert.ok(
+    partnerJoinMove,
+    'Partner holding 1 Queen MUST be able to become Shamil in Opponent Q Ghar by breaking/adding 4♣ + 8♦'
+  );
+  applyMove(oppPartnerShamilState, 2, partnerJoinMove);
+  assert.deepEqual(oppPartnerShamilState.ghars[0].shamilSeats, [2]);
+  assert.equal(oppPartnerShamilState.ghars[0].confirmedFull, false);
+
+  const followShamilMove = getLegalMoves(oppPartnerShamilState, 0).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.gharId === 1 && m.handCard.id === '5-hearts'
+  );
+  assert.ok(
+    followShamilMove,
+    'Once Partner is Shamil in Opponent Q Ghar, seat 0 with 0 Queens CAN join/add 5♥ + 7♣ without needing Q proof!'
+  );
+  applyMove(oppPartnerShamilState, 0, followShamilMove);
+  assert.deepEqual(
+    oppPartnerShamilState.ghars[0].shamilSeats,
+    [2, 0],
+    'Ghar must list both Partner (2) and You (0) as Shamil participants'
+  );
+  assert.equal(
+    oppPartnerShamilState.ghars[0].confirmedFull,
+    false,
+    'Opponent-team Shamil participants must NOT falsely mark Owner Ghar as confirmedFull'
+  );
+
+  // Symmetric check for Team B (West seat 3 follows East seat 1 Shamil on Team A K Ghar with 0 Kings!)
+  const symTeamBState = {
+    dealer: 0,
+    bidder: 0,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('2-clubs')],
+      1: [pick('K-hearts'), pick('4-diamonds')],
+      2: [pick('3-hearts')],
+      3: [pick('6-spades')], // 0 Kings!
+    },
+    poolLoose: [pick('9-diamonds'), pick('7-clubs')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('10-clubs'), pick('3-diamonds')],
+        ownerTeam: 'A',
+        builderSeat: 0,
+        isPakka: false,
+        hasShamil: false,
+        shamilSeats: [],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    finalRoundLastCaptureTeam: null,
+    turn: 1,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const eastJoin = getLegalMoves(symTeamBState, 1).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.gharId === 1 && m.handCard.id === '4-diamonds'
+  );
+  assert.ok(eastJoin, 'East (Team B) with 1 King can Shamil into Team A K Ghar via 4♦ + 9♦');
+  applyMove(symTeamBState, 1, eastJoin);
+  const westFollow = getLegalMoves(symTeamBState, 3).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.gharId === 1 && m.handCard.id === '6-spades'
+  );
+  assert.ok(westFollow, 'West (Team B) with 0 Kings can follow East Shamil via 6♠ + 7♣');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -1192,6 +1319,7 @@ function runTests() {
   assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
   assert.ok(inlineScript.includes('finalRoundLastCaptureTeam'), 'Must track final 1-card round capture for end-of-round sweep');
+  assert.ok(inlineScript.includes('ghar-shamil-pill') && inlineScript.includes('🤝 Shamil:'), 'Must show who is Shamil in each Ghar');
   const ids = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of ids) {
     assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in sheap/index.html`);

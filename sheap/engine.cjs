@@ -414,8 +414,14 @@
               capturedGharIds: gIds,
               isSheap: clearsTable && !isLastTurn(roundState),
             });
-            // If Partner's Ghar is present alongside combinable loose cards, allow collecting loose only
-            if (matchingGhars.some((g) => g.ownerTeam === team)) {
+            // If Partner's Ghar (or Shamil-joined Ghar) is present alongside combinable loose cards, allow collecting loose only
+            if (
+              matchingGhars.some(
+                (g) =>
+                  g.ownerTeam === team ||
+                  (g.shamilSeats && g.shamilSeats.some((s) => teamOf(s) === team))
+              )
+            ) {
               moves.push({
                 type: 'capture',
                 handIndex: hi,
@@ -481,14 +487,19 @@
 
       // 3. Add to an existing Ghar (Upar, Shamil, Toda, or Upgrade Kacha Ghar)
       for (const g of ghars) {
-        const alreadyShamilByTeam = Boolean(g.shamilSeats && g.shamilSeats.some((s) => teamOf(s) === team));
+        const shamilList = g.shamilSeats || [];
+        const alreadyShamilBySeat = shamilList.includes(seat);
+        const alreadyShamilByTeam = shamilList.some((s) => teamOf(s) === team);
         const gharIsConfirmedFull = Boolean(g.confirmedFull && g.ownerTeam === team);
         const rankCopiesInGhar = g.cards.filter((c) => c.value === g.value).length;
-        const canCallShamil =
+        const canCallShamilWithRank =
           countByValue[g.value] >= 2 && !alreadyShamilByTeam && !gharIsConfirmedFull && rankCopiesInGhar < 3;
-        // Responsible builder (and Opponents) must keep >= 1 copy to collect (`count >= 2`).
-        // Teammate of the builder can Upar even with just 1 copy (`count >= 1`) — collect responsibility is builder's!
-        const mustKeepOneToCollect = g.ownerTeam !== team || g.builderSeat === seat;
+        // Must keep >= 1 copy to collect if you built it, OR on an Opponent Ghar if neither teammate is Shamil (or you're the Shamil caller).
+        // Teammate of the builder or teammate of a Shamil caller can Upar even with 1 copy.
+        const mustKeepOneToCollect =
+          g.ownerTeam === team
+            ? g.builderSeat === seat
+            : !alreadyShamilByTeam || alreadyShamilBySeat;
         const canUpar =
           hc.value === g.value &&
           (mustKeepOneToCollect ? countByValue[g.value] >= 2 : countByValue[g.value] >= 1);
@@ -503,7 +514,7 @@
             mode: 'upar',
             newTargetValue: g.value,
           });
-          if (canCallShamil) {
+          if (canCallShamilWithRank) {
             moves.push({
               type: 'add_to_ghar',
               handIndex: hi,
@@ -516,8 +527,15 @@
           }
         }
 
-        // Add hc + loose subset summing to g.value (e.g., pool 4 + hand 8 into Q=12 Ghar!)
-        if (hc.value < g.value && (g.ownerTeam === team || canCallShamil)) {
+        // Add hc + loose subset summing to g.value (e.g., pool 4 + hand 8 into Q=12 Ghar!):
+        // - Own/Partner Ghar: Chadha (toda) always allowed; Shamil signal allowed when holding 2+ copies.
+        // - Opponent Ghar:
+        //   * First join from team: requires >= 1 copy of g.value in hand (keeps it in hand after breaking/adding!).
+        //   * Partner ALREADY Shamil in this Ghar: NO proof card needed (even 0 copies of g.value can break/add!).
+        const canJoinOrAddOppBreak =
+          g.ownerTeam !== team &&
+          (alreadyShamilByTeam || (countByValue[g.value] >= 1 && rankCopiesInGhar < 4));
+        if (hc.value < g.value && (g.ownerTeam === team || canJoinOrAddOppBreak)) {
           const needed = g.value - hc.value;
           const subsets = findSubsetsSummingTo(loose, needed);
           const seenMasks = new Set();
@@ -526,7 +544,6 @@
             if (seenMasks.has(mask)) continue;
             seenMasks.add(mask);
             const fullLoose = absorbMatchingLoose(loose, sub, g.value, pointSuit);
-            // Option: Toda / Chadha on Partner/Own Ghar
             if (g.ownerTeam === team) {
               moves.push({
                 type: 'add_to_ghar',
@@ -537,16 +554,26 @@
                 mode: 'toda',
                 newTargetValue: g.value,
               });
-            }
-            // Option: Shamil ONLY if holding 2+ copies and team hasn't already called Shamil / confirmed Full!
-            if (canCallShamil) {
+              if (canCallShamilWithRank) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: fullLoose,
+                  mode: 'shamil',
+                  newTargetValue: g.value,
+                });
+              }
+            } else {
+              // Opponent Ghar: add as Shamil until this seat is recorded in shamilSeats, then allow Chadha (toda)
               moves.push({
                 type: 'add_to_ghar',
                 handIndex: hi,
                 handCard: hc,
                 gharId: g.id,
                 usedLooseIndices: fullLoose,
-                mode: 'shamil',
+                mode: alreadyShamilBySeat ? 'toda' : 'shamil',
                 newTargetValue: g.value,
               });
             }
@@ -554,14 +581,18 @@
         }
 
         // Upgrade Kacha (unlocked: card sum === ghar.value) Ghar to higher target V (9..13),
-        // OR break Opponent/Kacha Ghar and merge it directly into an existing Team Ghar of value V!
+        // OR break Opponent/Kacha Ghar and merge it directly into an existing Team/Shamil Ghar of value V!
         if (!isGharPakka(g)) {
           const baseCombined = g.value + hc.value;
           if (baseCombined <= 13) {
             for (let target = Math.max(9, baseCombined); target <= 13; target++) {
               if (target <= g.value) continue;
               const existingTargetGhar = ghars.find((other) => other.id !== g.id && other.value === target);
-              if (existingTargetGhar && existingTargetGhar.ownerTeam !== team) continue;
+              const teamInTarget =
+                existingTargetGhar &&
+                (existingTargetGhar.ownerTeam === team ||
+                  (existingTargetGhar.shamilSeats && existingTargetGhar.shamilSeats.some((s) => teamOf(s) === team)));
+              if (existingTargetGhar && !teamInTarget) continue;
               if (!existingTargetGhar && (countByValue[target] || 0) < 1) continue;
               const targetGharId = existingTargetGhar ? existingTargetGhar.id : null;
               const neededLoose = target - baseCombined;
@@ -1085,7 +1116,12 @@
           if (g && g.ownerTeam === team) {
             score += 105 + (hcPts === 0 ? 35 : -25) + (outsideGhar === 0 ? loosePts * 6 : -loosePts * 4);
           } else {
-            score += 52 + (hcPts === 0 ? 20 : -30) - (outsideGhar > 0 ? loosePts * 4 : 0);
+            if (outsideGhar === 0) {
+              score += 75 + (hcPts + loosePts) * 6;
+            } else {
+              score += 52 + (hcPts === 0 ? 22 : -hcPts * 12) - loosePts * 4;
+              if (isStrandedPoint) score += 75 + hcPts * 5;
+            }
           }
         } else if (m.mode === 'upar') {
           if (hc.suit === ps) {
