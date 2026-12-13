@@ -318,6 +318,41 @@
     }
     .pool-status-txt { color: var(--gold); font-weight: 700; }
     .pool-last-txt { color: var(--text-muted); font-size: 0.72rem; }
+    .bid-call-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(245, 196, 81, 0.18);
+      border: 1px solid rgba(245, 196, 81, 0.55);
+      color: var(--gold);
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .last-collect-cards {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 0.7rem;
+      color: var(--text-main);
+    }
+    .mini-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #ffffff;
+      font-weight: 800;
+      font-size: 0.72rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .mini-chip.red { color: var(--suit-red); }
+    .mini-chip.black { color: var(--suit-black); }
+    .mini-chip.pt { border: 1.5px solid #f59e0b; background: #fffbeb; }
 
     .pool-contents {
       flex: 1;
@@ -558,6 +593,44 @@
     .summary-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
     .summary-table th, .summary-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: center; }
     .summary-table th { color: var(--gold); }
+    .summary-modal-box { max-width: 720px; }
+    .peesa-banner {
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(245, 196, 81, 0.14);
+      border: 1.5px solid rgba(245, 196, 81, 0.45);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+    .summary-cards-wrap {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+    }
+    .summary-team-cards {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .summary-team-cards h4 {
+      font-size: 0.78rem;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .summary-card-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .summary-card-list .mini-chip { font-size: 0.68rem; padding: 2px 5px; }
 
     @media (max-height: 540px) and (orientation: landscape) {
       .hud-bar { padding: 3px 10px 1px; gap: 5px; }
@@ -654,8 +727,10 @@
       <!-- Center Pool -->
       <section class="pool-zone" id="pool-zone">
         <div class="pool-banner">
+          <span class="bid-call-pill hidden" id="pool-bid-pill"></span>
           <span class="pool-status-txt" id="pool-status">Choose Number Suit to begin!</span>
           <span class="pool-last-txt" id="pool-last-action"></span>
+          <div class="last-collect-cards hidden" id="last-collect-cards"></div>
         </div>
 
         <div class="pool-contents" id="pool-contents"></div>
@@ -724,9 +799,11 @@
 
   <!-- Round Summary Modal -->
   <div class="modal hidden" id="summary-modal">
-    <div class="modal-box">
+    <div class="modal-box summary-modal-box">
       <h2 id="summary-title">Round Summary</h2>
+      <div class="peesa-banner hidden" id="summary-peesa-banner"></div>
       <table class="summary-table" id="summary-table"></table>
+      <div class="summary-cards-wrap" id="summary-cards-wrap"></div>
       <p id="summary-note" style="font-size:0.85rem; color:var(--gold);"></p>
       <button id="btn-next-round" class="btn btn-gold" type="button">Next Round</button>
     </div>
@@ -771,9 +848,9 @@
         return Math.random();
       }
 
-      // Random AI timer between 6 and 15 seconds
+      // Random AI timer between 4 and 8 seconds
       function randomAISeconds() {
-        return Math.floor(6 + secureUnit() * 10);
+        return Math.floor(4 + secureUnit() * 5);
       }
 
       function sortHand(cards) {
@@ -1186,6 +1263,7 @@
           card: played,
           isSheap: false,
           collectedVisualCards: [],
+          capturedGharValues: [],
         };
 
         if (move.type === 'capture') {
@@ -1209,6 +1287,7 @@
             if (gSet.has(g.id)) {
               capturedCards.push(...g.cards);
               fromPool.push(...g.cards);
+              event.capturedGharValues.push(g.value);
             } else {
               remGhars.push(g);
             }
@@ -1365,6 +1444,7 @@
 
         const isPointCardStillOut = (val) => !seenPointValues.has(val);
         const hasPointCardInHand = (val) => hand.some((c) => c.value === val && c.suit === ps);
+        const unseenCopiesOf = (val) => Math.max(0, 4 - (knownCountByValue[val] || 0));
 
         let best = moves[0];
         let bestScore = -Infinity;
@@ -1372,6 +1452,11 @@
           let score = 0;
           const hc = m.handCard;
           const hcPts = getCardPoints(hc, ps);
+          const isStrandedPoint =
+            hcPts > 0 &&
+            unseenCopiesOf(hc.value) === 0 &&
+            !loose.some((lc) => lc.value === hc.value) &&
+            !ghars.some((g) => g.value === hc.value);
 
           if (m.type === 'capture') {
             let capPts = hcPts;
@@ -1393,12 +1478,15 @@
             let leavesSheapTarget = false;
             if (remCount === 1 && !isLastTurn(rs)) {
               const soleVal = remLoose.length === 1 ? remLoose[0].value : remGhars[0].value;
-              const outside = Math.max(0, 4 - (knownCountByValue[soleVal] || 0));
+              const outside = unseenCopiesOf(soleVal);
               if (outside > 0) {
                 leavesSheapTarget = true;
                 const emergency = (sookiRisk && capPts >= 6) || handLen <= 2;
                 score -= emergency ? outside * 35 : 340 + outside * 110;
               }
+            }
+            if (hcPts > 0 && (!leavesSheapTarget || m.isSheap || sookiRisk)) {
+              score += hcPts * 3 + (isSpecialTen(hc, ps) ? 35 : 0);
             }
             for (const gid of m.capturedGharIds) {
               const g = ghars.find((x) => x.id === gid);
@@ -1427,14 +1515,21 @@
             for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
             const usedSet = new Set(m.usedLooseIndices);
             const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
+            const outsideTarget = unseenCopiesOf(m.gharValue);
             score += 56 + poolPts * 5 + m.usedLooseIndices.length * 4;
-            if (hcPts > 0 && countByValue[m.gharValue] < 3) score -= hcPts * 2;
+            if (outsideTarget === 0) {
+              score += 55 + hcPts * 5;
+            } else if (outsideTarget === 1 && (countByValue[m.gharValue] >= 2 || handLen <= 5)) {
+              score += 32 + hcPts * 3;
+            } else if (hcPts > 0 && countByValue[m.gharValue] < 3) {
+              score -= hcPts * 2;
+            }
+            if (isStrandedPoint) score += 75 + hcPts * 5;
             if (m.isUpar) score += 28;
             if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(rs)) {
-              const outside = Math.max(0, 4 - (knownCountByValue[m.gharValue] || 0));
-              if (outside > 0) {
+              if (outsideTarget > 0) {
                 const emergencyPool = sookiRisk && poolPts >= 10;
-                if (!emergencyPool) score -= m.isUpar && outside <= 1 ? 50 : 170 + outside * 70;
+                if (!emergencyPool) score -= m.isUpar && outsideTarget <= 1 ? 50 : 170 + outsideTarget * 70;
               }
             }
           } else if (m.type === 'add_to_ghar') {
@@ -1442,6 +1537,7 @@
             for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
             const g = ghars.find((x) => x.id === m.gharId);
             const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || g.hasShamil));
+            const outsideGhar = g ? unseenCopiesOf(g.value) : 2;
             if (m.mode === 'shamil') {
               score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
             } else if (m.mode === 'upar') {
@@ -1457,13 +1553,18 @@
                 }
               }
             } else if (m.mode === 'toda') {
-              score += 62 + loosePts * 5 + (gIsFullSafe ? hcPts * 5 : -hcPts * 3);
+              let ptsBonus = -hcPts * 3;
+              if (gIsFullSafe || outsideGhar === 0) ptsBonus = hcPts * 6;
+              else if ((outsideGhar === 1 && handLen <= 6) || (hcPts > 0 && handLen <= 4)) ptsBonus = hcPts * 3;
+              score += 62 + loosePts * 5 + ptsBonus;
+              if (isStrandedPoint) score += 75 + hcPts * 5;
               if (g && (g.confirmedFull || isGharPakka(g))) score += 32;
             } else {
               score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
+              if (isStrandedPoint) score += 65 + hcPts * 4;
             }
           } else {
-            const outside = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
+            const outside = unseenCopiesOf(hc.value);
             if (hcPts > 0 && hasZeroPtThrow) {
               score -= 520 + hcPts * 35;
               if (isSpecialTen(hc, ps)) score -= 280;
@@ -1477,18 +1578,29 @@
                 else if (outside === 1) score += 45;
                 else score -= outside * 42;
                 if (outside >= 2 && hc.value >= 10) score -= hc.value * 2;
-              } else if (loose.length === 1 && ghars.length === 0) {
-                const pairSum = loose[0].value + hc.value;
-                if (pairSum <= 13) {
-                  const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
-                  if (outsidePair > 0) score -= 140 + outsidePair * 55;
-                } else if (hcPts === 0) {
-                  score += 85;
+              } else {
+                if (ghars.length === 0 && loose.length >= 1) {
+                  const newSum = loose.reduce((s, c) => s + c.value, 0) + hc.value;
+                  if (newSum <= 13) {
+                    const outsideSum = unseenCopiesOf(newSum);
+                    if (outsideSum > 0) score -= 140 + outsideSum * 55;
+                  } else if (loose.length === 1 && hcPts === 0) {
+                    score += 85;
+                  }
+                } else if (ghars.length === 1 && loose.length === 0) {
+                  if (hcPts === 0) score += 30 + (outside === 0 ? 40 : 0);
                 }
                 score -= outside * 4;
-              } else {
-                score -= outside * 4;
-                if (hcPts === 0 && !hasPointCardInHand(hc.value)) {
+                if (ghars.length < 2) {
+                  for (const lc of loose) {
+                    const pSum = lc.value + hc.value;
+                    if (pSum >= 9 && pSum <= 13 && unseenCopiesOf(pSum) >= 2) {
+                      score -= 18;
+                      break;
+                    }
+                  }
+                }
+                if (hcPts === 0 && loose.length >= 2 && !hasPointCardInHand(hc.value)) {
                   for (const lc of loose) {
                     const target = lc.value + hc.value;
                     if (target >= 11 && target <= 13 && isPointCardStillOut(target)) {
@@ -1558,8 +1670,10 @@
         hudCaptured: document.getElementById('hud-captured'),
         btnNewMatch: document.getElementById('btn-new-match'),
         poolZone: document.getElementById('pool-zone'),
+        poolBidPill: document.getElementById('pool-bid-pill'),
         poolStatus: document.getElementById('pool-status'),
         poolLastAction: document.getElementById('pool-last-action'),
+        lastCollectCards: document.getElementById('last-collect-cards'),
         poolContents: document.getElementById('pool-contents'),
         dealerDealControls: document.getElementById('dealer-deal-controls'),
         humanActions: document.getElementById('human-actions'),
@@ -1572,7 +1686,9 @@
         bidButtons: document.getElementById('bid-buttons'),
         summaryModal: document.getElementById('summary-modal'),
         summaryTitle: document.getElementById('summary-title'),
+        summaryPeesaBanner: document.getElementById('summary-peesa-banner'),
         summaryTable: document.getElementById('summary-table'),
+        summaryCardsWrap: document.getElementById('summary-cards-wrap'),
         summaryNote: document.getElementById('summary-note'),
         btnNextRound: document.getElementById('btn-next-round'),
       };
@@ -1584,6 +1700,14 @@
         if (val === 12) return 'Q';
         if (val === 13) return 'K';
         return String(val);
+      }
+
+      function renderCardChip(card) {
+        const span = document.createElement('span');
+        const pts = match.pointSuit ? getCardPoints(card, match.pointSuit) : 0;
+        span.className = `mini-chip ${card.color}${pts > 0 ? ' pt' : ''}`;
+        span.textContent = `${card.rank}${card.symbol}${pts > 0 ? `(${pts})` : ''}`;
+        return span;
       }
 
       function renderCardEl(card, closed = false) {
@@ -1603,7 +1727,7 @@
         return div;
       }
 
-      function flyVisualCard(fromRect, toRect, card, durationMs = 340, delayMs = 0) {
+      function flyVisualCard(fromRect, toRect, card, durationMs = 380, delayMs = 0) {
         if (typeof document.body.animate !== 'function' || !fromRect.width || !toRect.width) return;
         const cardEl = renderCardEl(card, false);
         cardEl.classList.add('fly-visual-card');
@@ -1616,8 +1740,8 @@
 
         const anim = cardEl.animate(
           [
-            { transform: `translate(${startX}px, ${startY}px) scale(0.95)`, opacity: 0.95 },
-            { transform: `translate(${endX}px, ${endY}px) scale(0.78)`, opacity: 0.25 },
+            { transform: `translate(${startX}px, ${startY}px) scale(1)`, opacity: 1 },
+            { transform: `translate(${endX}px, ${endY}px) scale(0.84)`, opacity: 0.3 },
           ],
           { duration: durationMs, delay: delayMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
         );
@@ -1627,13 +1751,13 @@
       function animateMoveVisuals(ev) {
         const seatRect = document.getElementById(`seat-box-${ev.seat}`).getBoundingClientRect();
         const poolRect = el.poolContents.getBoundingClientRect();
-        // Played card flies from player seat to pool
-        flyVisualCard(seatRect, poolRect, ev.card, 280, 0);
-        // If capture: pool cards + played card fly from pool to collector's seat!
+        // Played card flies clearly from player seat to pool
+        flyVisualCard(seatRect, poolRect, ev.card, 380, 0);
+        // If capture: pool cards + played card fly together from pool to collector's seat!
         if (ev.type === 'capture') {
           const cardsToFly = [ev.card, ...(ev.collectedVisualCards || [])];
-          cardsToFly.slice(0, 6).forEach((c, idx) => {
-            flyVisualCard(poolRect, seatRect, c, 360, 140 + idx * 45);
+          cardsToFly.slice(0, 7).forEach((c, idx) => {
+            flyVisualCard(poolRect, seatRect, c, 460, 260 + idx * 50);
           });
         }
       }
@@ -1673,6 +1797,13 @@
         const rs = match.rs;
         updateHUD();
         if (!rs) return;
+
+        if (rs.bidValue !== null && !rs.openingMoveDone) {
+          el.poolBidPill.textContent = `🏠 ${SEAT_NAMES[rs.bidder]} asked: ${rankLabel(rs.bidValue)} (${rs.bidValue})`;
+          el.poolBidPill.classList.remove('hidden');
+        } else {
+          el.poolBidPill.classList.add('hidden');
+        }
 
         for (let s = 0; s < 4; s++) {
           const box = document.getElementById(`seat-box-${s}`);
@@ -1869,9 +2000,12 @@
         const who = SEAT_NAMES[ev.seat];
         const c = `${ev.card.rank}${ev.card.symbol}`;
         if (ev.type === 'capture') {
+          const gharTxt = ev.capturedGharValues && ev.capturedGharValues.length
+            ? `${ev.capturedGharValues.map((v) => `${rankLabel(v)} Ghar`).join(' & ')} (${ev.capturedCount} cards)`
+            : `${ev.capturedCount} cards`;
           return ev.isSheap
-            ? `⚡ ${who} collected ${ev.capturedCount} cards with ${c} — SHEAP! (+50)`
-            : `${who} collected ${ev.capturedCount} cards with ${c}`;
+            ? `⚡ ${who} collected ${gharTxt} with ${c} — SHEAP! (+50)`
+            : `${who} collected ${gharTxt} with ${c}`;
         }
         if (ev.type === 'build_ghar') {
           return `${who} built ${rankLabel(ev.gharValue)} Ghar with ${c}`;
@@ -1881,6 +2015,34 @@
           return `${who} (${ev.mode.toUpperCase()}) ${c} into ${rankLabel(ev.gharValue)} Ghar`;
         }
         return `${who} threw ${c}`;
+      }
+
+      function renderEventVisualBanner(ev) {
+        el.poolLastAction.textContent = formatEventToast(ev);
+        el.lastCollectCards.innerHTML = '';
+        if (ev.type === 'capture') {
+          const lbl1 = document.createElement('span');
+          lbl1.textContent = `${SEAT_NAMES[ev.seat]} played:`;
+          el.lastCollectCards.appendChild(lbl1);
+          el.lastCollectCards.appendChild(renderCardChip(ev.card));
+
+          const arrow = document.createElement('span');
+          arrow.textContent = ev.capturedGharValues && ev.capturedGharValues.length
+            ? `➜ collected ${ev.capturedGharValues.map((v) => `${rankLabel(v)} Ghar`).join('+')}:`
+            : '➜ collected:';
+          el.lastCollectCards.appendChild(arrow);
+
+          const poolCards = ev.collectedVisualCards || [];
+          poolCards.slice(0, 8).forEach((pc) => el.lastCollectCards.appendChild(renderCardChip(pc)));
+          if (poolCards.length > 8) {
+            const more = document.createElement('span');
+            more.textContent = `+${poolCards.length - 8}`;
+            el.lastCollectCards.appendChild(more);
+          }
+          el.lastCollectCards.classList.remove('hidden');
+        } else {
+          el.lastCollectCards.classList.add('hidden');
+        }
       }
 
       function clearAITimers() {
@@ -1916,9 +2078,9 @@
         match.selectedHandIdx = null;
         const ev = applyMove(match.rs, 0, move);
         animateMoveVisuals(ev);
-        el.poolLastAction.textContent = formatEventToast(ev);
+        renderEventVisualBanner(ev);
         renderTable();
-        await sleep(460);
+        await sleep(520);
         if (match.runId !== myRun) return;
         advanceTurnLoop(myRun);
       }
@@ -1935,16 +2097,16 @@
           const move = chooseAIMove(rs, seat);
           const ev = applyMove(rs, seat, move);
           animateMoveVisuals(ev);
-          el.poolLastAction.textContent = formatEventToast(ev);
+          renderEventVisualBanner(ev);
           renderTable();
-          await sleep(480);
+          await sleep(600);
         }
 
         if (match.runId !== myRun) return;
         if (rs.roundOver) {
           finishRound();
         } else {
-          el.poolStatus.textContent = `Your turn! ${rs.openingMoveDone ? '' : `(Must make/throw ${rankLabel(rs.bidValue)})`}`;
+          el.poolStatus.textContent = `Your turn! ${rs.openingMoveDone ? '' : `(Asked: ${rankLabel(rs.bidValue)} Ghar)`}`;
           renderTable();
         }
       }
@@ -1953,12 +2115,15 @@
         const res = scoreRound(match.rs);
         let winnerTeam = null;
         let note = '';
+        let peesaText = '';
 
         if (res.sookiA && !res.sookiB) {
           winnerTeam = 'B';
+          peesaText = `🔥 SOOKI! Team A < 20 pts — Team B wins immediately!`;
           note = `SOOKI! Team A scored ${res.ptsA} (< 20 without ${match.pointSuit === 'diamonds' ? '10♠' : '10♦'}). Team B wins!`;
         } else if (res.sookiB && !res.sookiA) {
           winnerTeam = 'A';
+          peesaText = `🔥 SOOKI! Team B < 20 pts — Team A wins immediately!`;
           note = `SOOKI! Team B scored ${res.ptsB} (< 20 without ${match.pointSuit === 'diamonds' ? '10♠' : '10♦'}). Team A wins!`;
         } else {
           match.leadA += res.roundDeltaA;
@@ -1967,26 +2132,57 @@
 
           if (match.leadA >= 100) {
             winnerTeam = 'A';
+            peesaText = `🏆 Team A won the match (+${match.leadA} lead / 100+ reached)!`;
             note += `Team A wins the match with +${match.leadA} lead (100+)!`;
           } else if (match.leadA <= -100) {
             winnerTeam = 'B';
+            peesaText = `🏆 Team B won the match (+${Math.abs(match.leadA)} lead / 100+ reached)!`;
             note += `Team B wins the match with +${Math.abs(match.leadA)} lead (100+)!`;
           } else {
             if (match.leadA > 0) match.dealer = teamOf(match.dealer) === 'B' ? match.dealer : nextSeat(match.dealer);
             else if (match.leadA < 0) match.dealer = teamOf(match.dealer) === 'A' ? match.dealer : nextSeat(match.dealer);
             else match.dealer = nextSeat(match.dealer);
-            note += `Next Card Devider: ${SEAT_NAMES[match.dealer]} (Team ${teamOf(match.dealer)}).`;
+
+            if (match.leadA > 0) {
+              peesaText = `⚖️ Team B ${match.leadA} number se peesegi (Next Devider: ${SEAT_NAMES[match.dealer]})`;
+            } else if (match.leadA < 0) {
+              peesaText = `⚖️ Team A ${Math.abs(match.leadA)} number se peesegi (Next Devider: ${SEAT_NAMES[match.dealer]})`;
+            } else {
+              peesaText = `⚖️ Dono Team Equal (0 se peesa) • Next Devider: ${SEAT_NAMES[match.dealer]}`;
+            }
+            note += `Round Delta: ${res.roundDeltaA >= 0 ? `Team A +${res.roundDeltaA}` : `Team B +${Math.abs(res.roundDeltaA)}`} • Next Card Devider: ${SEAT_NAMES[match.dealer]} (Team ${teamOf(match.dealer)}).`;
           }
         }
 
         updateHUD();
         el.summaryTitle.textContent = winnerTeam ? `🏆 Team ${winnerTeam} Wins!` : `Round ${match.roundNum} Complete`;
+        el.summaryPeesaBanner.textContent = peesaText;
+        el.summaryPeesaBanner.classList.remove('hidden');
+
         el.summaryTable.innerHTML = `
           <tr><th>Metric</th><th>Team A (You + Partner)</th><th>Team B (East + West)</th></tr>
           <tr><td>Card Points (Sum 100)</td><td>${res.ptsA}</td><td>${res.ptsB}</td></tr>
           <tr><td>Sheaps (Cancelled)</td><td>${res.sheapsA} (Net ${res.netA})</td><td>${res.sheapsB} (Net ${res.netB})</td></tr>
           <tr><td>Round Score (×2 + 50×Net)</td><td><strong>${res.scoreA}</strong></td><td><strong>${res.scoreB}</strong></td></tr>
+          <tr><td>Peesa / Net Lead</td><td colspan="2"><strong>${match.leadA === 0 ? 'Even (0)' : match.leadA > 0 ? `Team B ${match.leadA} se peesegi (Team A +${match.leadA})` : `Team A ${Math.abs(match.leadA)} se peesegi (Team B +${Math.abs(match.leadA)})`}</strong></td></tr>
         `;
+
+        // Show ALL captured cards of both teams cleanly sorted
+        el.summaryCardsWrap.innerHTML = '';
+        for (const [tKey, tLabel] of [['A', 'Team A (You + Partner)'], ['B', 'Team B (East + West)']]) {
+          const box = document.createElement('div');
+          box.className = 'summary-team-cards';
+          const sortedCards = sortHand(match.rs.captured[tKey]);
+          const tPts = tKey === 'A' ? res.ptsA : res.ptsB;
+          const hdr = document.createElement('h4');
+          hdr.innerHTML = `<span>${tLabel}</span><span>${sortedCards.length} cards • ${tPts} pts</span>`;
+          const list = document.createElement('div');
+          list.className = 'summary-card-list';
+          for (const c of sortedCards) list.appendChild(renderCardChip(c));
+          box.append(hdr, list);
+          el.summaryCardsWrap.appendChild(box);
+        }
+
         el.summaryNote.textContent = note;
         el.btnNextRound.textContent = winnerTeam ? 'Play New Match' : 'Start Next Round →';
         el.btnNextRound.dataset.matchOver = winnerTeam ? '1' : '0';
@@ -1998,6 +2194,9 @@
         clearDragGhost();
         match.selectedHandIdx = null;
         el.poolLastAction.textContent = '';
+        el.lastCollectCards.innerHTML = '';
+        el.lastCollectCards.classList.add('hidden');
+        el.poolBidPill.classList.add('hidden');
 
         let deck, bidderHand, pool;
         const bidder = nextSeat(match.dealer);
@@ -2084,8 +2283,11 @@
           if (!ok) return;
           rs.bidValue = chooseAIBid(rs.hands[rs.bidder], rs.pointSuit);
           rs.poolOpen = true;
-          el.poolStatus.textContent = `${SEAT_NAMES[rs.bidder]} asked for ${rankLabel(rs.bidValue)} Ghar! Pool opened.`;
+          el.poolStatus.textContent = `🏠 ${SEAT_NAMES[rs.bidder]} asked for ${rankLabel(rs.bidValue)} (${rs.bidValue}) Ghar! Pool opened.`;
+          el.poolLastAction.textContent = `${SEAT_NAMES[rs.bidder]} called ${rankLabel(rs.bidValue)} Ghar — pool cards revealed!`;
           renderTable();
+          await sleep(1200);
+          if (match.runId !== myRun) return;
           advanceTurnLoop(myRun);
         }
       }
@@ -2108,7 +2310,8 @@
             el.bidModal.classList.add('hidden');
             match.rs.bidValue = v;
             match.rs.poolOpen = true;
-            el.poolStatus.textContent = `You asked for ${rankLabel(v)} Ghar! Hold & drag a card onto an option.`;
+            el.poolStatus.textContent = `🏠 You asked for ${rankLabel(v)} (${v}) Ghar! Hold & drag a card onto an option.`;
+            el.poolLastAction.textContent = `You called ${rankLabel(v)} Ghar — pool cards revealed!`;
             renderTable();
           });
           el.bidButtons.appendChild(btn);

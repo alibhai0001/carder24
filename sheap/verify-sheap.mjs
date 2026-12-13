@@ -547,6 +547,77 @@ function runTests() {
     'Must allow breaking Kacha 9 Ghar + hand 2♥ + loose 2♣ into 13 (K)'
   );
 
+  // 4m. Stranded Number-Suit point card rescue: 8♠ (all other 8s already captured!) rescued into safe Team Ghar instead of throwing
+  const strandedRescueState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('8-spades'), pick('7-hearts')],
+      1: [pick('2-clubs')],
+      2: [pick('K-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('5-hearts'), pick('2-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('K-clubs'), pick('9-clubs'), pick('4-hearts')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: true,
+        shamilSeats: [0],
+        uparSeats: [2],
+        confirmedFull: true,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: {
+      A: [pick('8-hearts'), pick('8-diamonds')],
+      B: [pick('8-clubs')], // ALL 3 other 8s are already captured -> 8♠ is completely stranded!
+    },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const rescueMove = chooseAIMove(strandedRescueState, 0);
+  assert.equal(rescueMove.type, 'add_to_ghar', 'Must rescue stranded 8♠ into safe Team K Ghar instead of throwing 7♥');
+  assert.equal(rescueMove.handCard.id, '8-spades');
+
+  // 4n. Multi-card Sheap trap avoidance: pool [3♥, 5♦] -> avoid throwing 4♥ (3+5+4=12 Sheap!), throw K♥ (sum>13)
+  const multiTrapState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('4-hearts'), pick('K-hearts')],
+      1: [pick('Q-clubs')],
+      2: [pick('2-spades')],
+      3: [pick('7-diamonds')],
+    },
+    poolLoose: [pick('3-hearts'), pick('5-diamonds')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 11,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const safeMultiThrow = chooseAIMove(multiTrapState, 0);
+  assert.equal(safeMultiThrow.type, 'throw');
+  assert.equal(safeMultiThrow.handCard.id, 'K-hearts', 'Must avoid throwing 4♥ which creates 3+5+4=12 (Q) Sheap for opponent');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -589,7 +660,12 @@ function runTests() {
   new vm.Script(inlineScript, { filename: 'sheap/index.html' });
   assert.ok(html.includes('privacy-curtain'), 'Must include privacy blackout curtain');
   assert.ok(html.includes('rotate-overlay'), 'Must include rotate overlay');
-  assert.ok(inlineScript.includes('randomAISeconds'), 'AI step must use 6-15s random timer');
+  assert.ok(inlineScript.includes('randomAISeconds'), 'AI step must use 4-8s random timer');
+  assert.ok(inlineScript.includes('Math.floor(4 + secureUnit() * 5)'), 'AI timer must be 4-8s');
+  assert.ok(inlineScript.includes('summaryCardsWrap'), 'Must show captured cards of both teams at round end');
+  assert.ok(inlineScript.includes('summaryPeesaBanner'), 'Must show exact Peesa status at round end');
+  assert.ok(inlineScript.includes('poolBidPill'), 'Must display requested Ghar at step 1');
+  assert.ok(inlineScript.includes('lastCollectCards'), 'Must display played card + collected Ghar/cards');
   assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');
   assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');

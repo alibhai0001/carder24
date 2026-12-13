@@ -842,6 +842,7 @@
     // Helper: is the Number-Suit card of rank `val` still out in someone else's hand (e.g. Partner)?
     const isPointCardStillOut = (val) => !seenPointValues.has(val);
     const hasPointCardInHand = (val) => hand.some((c) => c.value === val && c.suit === ps);
+    const unseenCopiesOf = (val) => Math.max(0, 4 - (knownCountByValue[val] || 0));
 
     let bestMove = moves[0];
     let bestScore = -Infinity;
@@ -850,6 +851,11 @@
       let score = 0;
       const hc = m.handCard;
       const hcPts = getCardPoints(hc, ps);
+      const isStrandedPoint =
+        hcPts > 0 &&
+        unseenCopiesOf(hc.value) === 0 &&
+        !loose.some((lc) => lc.value === hc.value) &&
+        !ghars.some((g) => g.value === hc.value);
 
       if (m.type === 'capture') {
         let capPts = hcPts;
@@ -879,12 +885,17 @@
         let leavesSheapTarget = false;
         if (remCount === 1 && !isLastTurn(roundState)) {
           const soleVal = remLoose.length === 1 ? remLoose[0].value : remGhars[0].value;
-          const outside = Math.max(0, 4 - (knownCountByValue[soleVal] || 0));
+          const outside = unseenCopiesOf(soleVal);
           if (outside > 0) {
             leavesSheapTarget = true;
             const emergency = (sookiRisk && capPts >= 6) || handLen <= 2;
             score -= emergency ? outside * 35 : 340 + outside * 110;
           }
+        }
+
+        // Point-securing bonus: prefer capturing using Number-Suit cards rather than risking throwing them later
+        if (hcPts > 0 && (!leavesSheapTarget || m.isSheap || sookiRisk)) {
+          score += hcPts * 3 + (isSpecialTen(hc, ps) ? 35 : 0);
         }
 
         // Ghar collection discipline & Opponent Ghar stealing:
@@ -918,15 +929,24 @@
         for (const li of m.usedLooseIndices) poolPts += getCardPoints(loose[li], ps);
         const usedSet = new Set(m.usedLooseIndices);
         const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
+        const outsideTarget = unseenCopiesOf(m.gharValue);
 
         score += 56 + poolPts * 5 + m.usedLooseIndices.length * 4;
-        if (hcPts > 0 && countByValue[m.gharValue] < 3) score -= hcPts * 2;
+        if (outsideTarget === 0) {
+          score += 55 + hcPts * 5; // Opponents hold ZERO copies -> locked safe Ghar!
+        } else if (outsideTarget === 1 && (countByValue[m.gharValue] >= 2 || handLen <= 5)) {
+          score += 32 + hcPts * 3;
+        } else if (hcPts > 0 && countByValue[m.gharValue] < 3) {
+          score -= hcPts * 2;
+        }
+        if (isStrandedPoint) {
+          score += 75 + hcPts * 5; // Rescue dead point card by turning it into a Ghar!
+        }
         if (m.isUpar) score += 28;
         if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(roundState)) {
-          const outside = Math.max(0, 4 - (knownCountByValue[m.gharValue] || 0));
-          if (outside > 0) {
+          if (outsideTarget > 0) {
             const emergencyPool = sookiRisk && poolPts >= 10;
-            if (!emergencyPool) score -= m.isUpar && outside <= 1 ? 50 : 170 + outside * 70;
+            if (!emergencyPool) score -= m.isUpar && outsideTarget <= 1 ? 50 : 170 + outsideTarget * 70;
           }
         }
       } else if (m.type === 'add_to_ghar') {
@@ -934,6 +954,7 @@
         for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
         const g = ghars.find((x) => x.id === m.gharId);
         const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || g.hasShamil));
+        const outsideGhar = g ? unseenCopiesOf(g.value) : 2;
 
         if (m.mode === 'shamil') {
           score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
@@ -950,14 +971,19 @@
             }
           }
         } else if (m.mode === 'toda') {
-          // Chadha on Partner's Ghar: great with 0-pt card or into Confirmed Full Ghar!
-          score += 62 + loosePts * 5 + (gIsFullSafe ? hcPts * 5 : -hcPts * 3);
+          // Chadha on Partner's Ghar: bank points safely when Full, 0-outside, or late-game rescue!
+          let ptsBonus = -hcPts * 3;
+          if (gIsFullSafe || outsideGhar === 0) ptsBonus = hcPts * 6;
+          else if ((outsideGhar === 1 && handLen <= 6) || (hcPts > 0 && handLen <= 4)) ptsBonus = hcPts * 3;
+          score += 62 + loosePts * 5 + ptsBonus;
+          if (isStrandedPoint) score += 75 + hcPts * 5;
           if (g && (g.confirmedFull || isGharPakka(g))) score += 32;
         } else if (m.mode === 'upgrade') {
           score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
+          if (isStrandedPoint) score += 65 + hcPts * 4;
         }
       } else if (m.type === 'throw') {
-        const outsideCopies = Math.max(0, 4 - (knownCountByValue[hc.value] || 0));
+        const outsideCopies = unseenCopiesOf(hc.value);
         // STRICT RULE: Never throw a Number-Suit (point) card if a 0-pt throw or safe play exists!
         if (hcPts > 0 && hasZeroPtThrow) {
           score -= 520 + hcPts * 35;
@@ -977,21 +1003,37 @@
             else if (outsideCopies === 1) score += 45;
             else score -= outsideCopies * 42;
             if (outsideCopies >= 2 && hc.value >= 10) score -= hc.value * 2;
-          } else if (loose.length === 1 && ghars.length === 0) {
-            const pairSum = loose[0].value + hc.value;
-            if (pairSum <= 13) {
-              const outsidePair = Math.max(0, 4 - (knownCountByValue[pairSum] || 0));
-              if (outsidePair > 0) {
-                score -= 140 + outsidePair * 55;
+          } else {
+            // Multi-card Sheap possibility check: throwing hc onto loose pool must NOT sum to <=13 with 0 Ghars!
+            if (ghars.length === 0 && loose.length >= 1) {
+              const newSum = loose.reduce((s, c) => s + c.value, 0) + hc.value;
+              if (newSum <= 13) {
+                const outsideSum = unseenCopiesOf(newSum);
+                if (outsideSum > 0) {
+                  score -= 140 + outsideSum * 55;
+                }
+              } else if (loose.length === 1 && hcPts === 0) {
+                score += 85;
               }
-            } else if (hcPts === 0) {
-              score += 85;
+            } else if (ghars.length === 1 && loose.length === 0) {
+              // Throwing onto 1 lone Ghar breaks opponent's 1-card Sheap setup
+              if (hcPts === 0) score += 30 + (outsideCopies === 0 ? 40 : 0);
             }
             score -= outsideCopies * 4;
-          } else {
-            score -= outsideCopies * 4;
+
+            // Avoid setting up easy 9..13 Ghar pairs for immediate next opponent when 2+ copies outside
+            if (ghars.length < 2) {
+              for (const lc of loose) {
+                const pSum = lc.value + hc.value;
+                if (pSum >= 9 && pSum <= 13 && unseenCopiesOf(pSum) >= 2) {
+                  score -= 18;
+                  break;
+                }
+              }
+            }
+
             // Help Partner collect/build an unseen high Number-Suit card (e.g., Q=12) safely when 2+ loose cards exist
-            if (hcPts === 0 && !hasPointCardInHand(hc.value)) {
+            if (hcPts === 0 && loose.length >= 2 && !hasPointCardInHand(hc.value)) {
               for (const lc of loose) {
                 const target = lc.value + hc.value;
                 if (target >= 11 && target <= 13 && isPointCardStillOut(target)) {
