@@ -793,6 +793,57 @@ function runTests() {
   assert.equal(fullMove.type, 'add_to_ghar', 'Must happily Chadha 8♠ into Confirmed Full Team Ghar!');
   assert.equal(fullMove.handCard.id, '8-spades');
 
+  // 4s. Lone-Ghar Sheap Prevention for Opponents too (1 Ghar + 1 loose card):
+  // West (Team B) must NOT put 8♣+5♥ into non-full Team B K Ghar (leaving K Ghar alone to be Sheap'd by Seat 0!),
+  // AND must NOT throw 8♣ (since 5+8=13 lets K♠ sweep [K Ghar, 5, 8] for Sheap!). Must throw 3♥/4♣, UNLESS Ghar is Confirmed Full!
+  const loneGharProtectState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-spades'), pick('2-diamonds')],
+      1: [pick('K-hearts')],
+      2: [pick('7-hearts')],
+      3: [pick('8-clubs'), pick('3-hearts'), pick('4-clubs')],
+    },
+    poolLoose: [pick('5-hearts')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('K-clubs'), pick('9-clubs'), pick('4-hearts')],
+        ownerTeam: 'B',
+        isPakka: true,
+        hasShamil: false,
+        shamilSeats: [],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 3,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const westNonFull = chooseAIMove(loneGharProtectState, 3);
+  assert.equal(westNonFull.type, 'throw', 'West must keep 2+ items on pool instead of feeding lone non-full K Ghar into a Sheap!');
+  assert.notEqual(westNonFull.handCard.id, '8-clubs', 'West must NOT throw 8♣ (5+8=13 + K Ghar = Sheap bait!)');
+
+  // Once Team B's K Ghar IS Confirmed Full (all remaining Ks accounted for), absorbing 5♥ is now safe!
+  loneGharProtectState.ghars[0].confirmedFull = true;
+  loneGharProtectState.ghars[0].hasShamil = true;
+  loneGharProtectState.ghars[0].cards.push(pick('K-diamonds'));
+  loneGharProtectState.captured.B = [pick('K-spades')];
+  loneGharProtectState.hands[0] = [pick('2-diamonds')]; // 0 Ks outside now!
+  const westFull = chooseAIMove(loneGharProtectState, 3);
+  assert.equal(westFull.type, 'add_to_ghar', 'Once K Ghar IS Full, West CAN safely put 8♣+5♥ into it!');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

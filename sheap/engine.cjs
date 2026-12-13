@@ -979,8 +979,10 @@
         if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(roundState)) {
           if (outsideTarget > 0) {
             const emergencyPool = sookiRisk && poolPts >= 10;
-            if (!emergencyPool) score -= m.isUpar && outsideTarget <= 1 ? 50 : 170 + outsideTarget * 70;
+            if (!emergencyPool) score -= 350 + outsideTarget * 110;
           }
+        } else if (ghars.length === 1 && remLoose.length === 0) {
+          score += 25; // Making a 2nd Ghar keeps 2 targets on table -> blocks opponent 1-card Sheap!
         }
       } else if (m.type === 'add_to_ghar') {
         let loosePts = 0;
@@ -988,11 +990,28 @@
         const g = ghars.find((x) => x.id === m.gharId);
         const outsideGhar = g ? unseenCopiesOf(g.value) : 2;
         const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || outsideGhar === 0));
-        const otherCountAfter = (ghars.length - 1) + (loose.length - m.usedLooseIndices.length);
+        const usedLooseSet = new Set(m.usedLooseIndices);
+        const remLooseCount = loose.length - usedLooseSet.size;
+        const targetValAfter = m.mode === 'upgrade' ? m.newTargetValue : g.value;
+        const outsideAfter = unseenCopiesOf(targetValAfter);
+        const gAfterIsFullSafe =
+          outsideAfter === 0 ||
+          (m.mode !== 'upgrade' && Boolean(g && g.ownerTeam === team && g.confirmedFull));
+        const otherCountAfter = (ghars.length - 1) + remLooseCount;
         const hasPartnerSheapShield =
           Boolean(g && g.ownerTeam === team) &&
           otherCountAfter === 1 &&
           ghars.some((o) => o.id !== g.id && o.ownerTeam === team);
+
+        // CRITICAL SHEAP RISK: if adding/breaking consumes remaining loose cards and leaves 1 NON-FULL Ghar ALONE,
+        // next opponent holding its rank will immediately sweep it for +50 SHEAP!
+        // (Allowed ONLY when the resulting Ghar is Full/Confirmed-Full, or on the last turn!)
+        const exposesLoneGharSheap =
+          ghars.length === 1 &&
+          remLooseCount === 0 &&
+          !isLastTurn(roundState) &&
+          !gAfterIsFullSafe &&
+          outsideAfter > 0;
 
         if (m.mode === 'shamil') {
           if (g && g.ownerTeam === team) {
@@ -1030,6 +1049,10 @@
           score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
           if (isStrandedPoint) score += 65 + hcPts * 4;
         }
+
+        if (exposesLoneGharSheap) {
+          score -= 360 + outsideAfter * 110;
+        }
       } else if (m.type === 'throw') {
         const outsideCopies = unseenCopiesOf(hc.value);
         // STRICT RULE: Never throw a Number-Suit (point) card if a 0-pt throw or safe play exists!
@@ -1066,6 +1089,13 @@
             } else if (ghars.length === 1 && loose.length === 0) {
               // Throwing onto 1 lone Ghar breaks opponent's 1-card Sheap setup
               if (hcPts === 0) score += 30 + (outsideCopies === 0 ? 40 : 0);
+            } else if (ghars.length === 1 && loose.length === 1) {
+              // If loose[0] + thrown == ghars[0].value, opponent holding ghars[0].value sweeps ALL for +50 Sheap!
+              const gOnly = ghars[0];
+              if (loose[0].value + hc.value === gOnly.value) {
+                const outG = unseenCopiesOf(gOnly.value);
+                if (outG > 0) score -= 260 + outG * 70;
+              }
             }
             score -= outsideCopies * 4;
 

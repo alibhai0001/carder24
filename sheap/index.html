@@ -1557,8 +1557,10 @@
             if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(rs)) {
               if (outsideTarget > 0) {
                 const emergencyPool = sookiRisk && poolPts >= 10;
-                if (!emergencyPool) score -= m.isUpar && outsideTarget <= 1 ? 50 : 170 + outsideTarget * 70;
+                if (!emergencyPool) score -= 350 + outsideTarget * 110;
               }
+            } else if (ghars.length === 1 && remLoose.length === 0) {
+              score += 25;
             }
           } else if (m.type === 'add_to_ghar') {
             let loosePts = 0;
@@ -1566,11 +1568,24 @@
             const g = ghars.find((x) => x.id === m.gharId);
             const outsideGhar = g ? unseenCopiesOf(g.value) : 2;
             const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || outsideGhar === 0));
-            const otherCountAfter = (ghars.length - 1) + (loose.length - m.usedLooseIndices.length);
+            const usedLooseSet = new Set(m.usedLooseIndices);
+            const remLooseCount = loose.length - usedLooseSet.size;
+            const targetValAfter = m.mode === 'upgrade' ? m.newTargetValue : g.value;
+            const outsideAfter = unseenCopiesOf(targetValAfter);
+            const gAfterIsFullSafe =
+              outsideAfter === 0 ||
+              (m.mode !== 'upgrade' && Boolean(g && g.ownerTeam === team && g.confirmedFull));
+            const otherCountAfter = (ghars.length - 1) + remLooseCount;
             const hasPartnerSheapShield =
               Boolean(g && g.ownerTeam === team) &&
               otherCountAfter === 1 &&
               ghars.some((o) => o.id !== g.id && o.ownerTeam === team);
+            const exposesLoneGharSheap =
+              ghars.length === 1 &&
+              remLooseCount === 0 &&
+              !isLastTurn(rs) &&
+              !gAfterIsFullSafe &&
+              outsideAfter > 0;
             if (m.mode === 'shamil') {
               if (g && g.ownerTeam === team) {
                 score += 105 + (hcPts === 0 ? 35 : -25) + (outsideGhar === 0 ? loosePts * 6 : -loosePts * 4);
@@ -1604,6 +1619,9 @@
               score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
               if (isStrandedPoint) score += 65 + hcPts * 4;
             }
+            if (exposesLoneGharSheap) {
+              score -= 360 + outsideAfter * 110;
+            }
           } else {
             const outside = unseenCopiesOf(hc.value);
             if (hcPts > 0 && hasZeroPtThrow) {
@@ -1630,6 +1648,12 @@
                   }
                 } else if (ghars.length === 1 && loose.length === 0) {
                   if (hcPts === 0) score += 30 + (outside === 0 ? 40 : 0);
+                } else if (ghars.length === 1 && loose.length === 1) {
+                  const gOnly = ghars[0];
+                  if (loose[0].value + hc.value === gOnly.value) {
+                    const outG = unseenCopiesOf(gOnly.value);
+                    if (outG > 0) score -= 260 + outG * 70;
+                  }
                 }
                 score -= outside * 4;
                 if (ghars.length < 2) {
