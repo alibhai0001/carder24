@@ -1179,9 +1179,13 @@ function runTests() {
   assert.ok(html.includes('pool-contents.dense'), 'Must auto-compact dense pool with zero scroll');
   assert.ok(inlineScript.includes('collect-stack'), 'Must show compact overlapped stack of <=4 cards');
   assert.ok(
-    html.indexOf('id="human-actions"') > html.indexOf('id="pool-zone"') &&
-      html.indexOf('id="human-actions"') < html.indexOf('id="pool-contents"'),
-    'Options must render inside pool-zone directly above pool-contents'
+    html.indexOf('id="human-actions"') > html.indexOf('id="pool-contents"') &&
+      html.indexOf('id="human-actions"') < html.indexOf('id="seat-box-0"'),
+    'Options must render at the bottom of pool-zone right above player hand (below pool-contents)'
+  );
+  assert.ok(
+    !html.includes('top: 32px;') && html.includes('bottom: 6px;'),
+    'Options overlay must be pinned to the bottom, not top'
   );
   assert.ok(inlineScript.includes('animateDealerRemainingDeal'), 'Must visually animate dealer dealing cards');
   assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');

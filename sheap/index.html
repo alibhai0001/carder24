@@ -474,10 +474,10 @@
       line-height: 1;
     }
 
-    /* Drop-Option Overlay (floats directly over upper pool cards — zero layout push!) */
+    /* Drop-Option Overlay (floats at the bottom of the pool right above your hand — zero layout push!) */
     .human-actions {
       position: absolute;
-      top: 32px;
+      bottom: 6px;
       left: 50%;
       transform: translateX(-50%);
       width: min(94%, 560px);
@@ -741,7 +741,7 @@
       .human-hand .play-card { width: 48px; height: 68px; }
       .seat-meta { font-size: 0.6rem; padding: 1px 6px; gap: 4px; }
       .mini-back { width: 13px; height: 19px; }
-      .human-actions { top: 24px; padding: 3px 6px; gap: 4px; border-radius: 10px; }
+      .human-actions { bottom: 4px; padding: 3px 6px; gap: 4px; border-radius: 10px; }
       .drop-option { padding: 2px 7px; font-size: 0.62rem; }
       .summary-cards-wrap { grid-template-columns: 1fr; }
     }
@@ -822,9 +822,9 @@
           <span class="preview-note-pill hidden" id="pool-preview-note"></span>
         </div>
 
-        <div class="human-actions" id="human-actions"></div>
-
         <div class="pool-contents" id="pool-contents"></div>
+
+        <div class="human-actions" id="human-actions"></div>
 
         <div class="bid-row hidden" id="dealer-deal-controls">
           <span style="font-size:0.74rem; color:var(--text-muted);">Deal 4 to East + 4 to Pool:</span>
