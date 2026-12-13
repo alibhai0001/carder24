@@ -1155,6 +1155,12 @@
           }
 
           for (const g of ghars) {
+            const alreadyShamilByTeam = Boolean(g.shamilSeats && g.shamilSeats.some((s) => teamOf(s) === team));
+            const gharIsConfirmedFull = Boolean(g.confirmedFull && g.ownerTeam === team);
+            const rankCopiesInGhar = g.cards.filter((c) => c.value === g.value).length;
+            const canCallShamil =
+              countByValue[g.value] >= 2 && !alreadyShamilByTeam && !gharIsConfirmedFull && rankCopiesInGhar < 3;
+
             if (hc.value === g.value && countByValue[g.value] >= 2) {
               moves.push({
                 type: 'add_to_ghar',
@@ -1165,17 +1171,19 @@
                 mode: 'upar',
                 newTargetValue: g.value,
               });
-              moves.push({
-                type: 'add_to_ghar',
-                handIndex: hi,
-                handCard: hc,
-                gharId: g.id,
-                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                mode: 'shamil',
-                newTargetValue: g.value,
-              });
+              if (canCallShamil) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                  mode: 'shamil',
+                  newTargetValue: g.value,
+                });
+              }
             }
-            if (hc.value < g.value && (g.ownerTeam === team || countByValue[g.value] >= 2)) {
+            if (hc.value < g.value && (g.ownerTeam === team || canCallShamil)) {
               const needed = g.value - hc.value;
               const subsets = findSubsetsSummingTo(loose, needed);
               const seen = new Set();
@@ -1195,7 +1203,7 @@
                     newTargetValue: g.value,
                   });
                 }
-                if (countByValue[g.value] >= 2) {
+                if (canCallShamil) {
                   moves.push({
                     type: 'add_to_ghar',
                     handIndex: hi,
@@ -1395,16 +1403,20 @@
             }
             const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
             const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
+            const rankInGhar = ghar.cards.filter((c) => c.value === ghar.value).length;
             const teamSignaledBoth =
               ownerShamil.length > 0 &&
               (ownerUpar.some((s) => s !== ownerShamil[0]) ||
-                (ownerUpar.length > 0 && ghar.cards.filter((c) => c.value === ghar.value).length >= 2));
-            if (ghar.hasShamil && ownerUpar.length > 0 && teamSignaledBoth) {
+                ownerShamil.length >= 2 ||
+                (ownerUpar.length > 0 && rankInGhar >= 2) ||
+                rankInGhar >= 3);
+            if (ghar.hasShamil && teamSignaledBoth) {
               ghar.confirmedFull = true;
             }
             ghar.isPakka = isGharPakka(ghar);
             event.mode = move.mode;
             event.gharValue = ghar.value;
+            event.confirmedFull = ghar.confirmedFull;
           }
         } else {
           rs.poolLoose.push(played);
@@ -1932,12 +1944,14 @@
         el.poolContents.innerHTML = '';
         for (const g of rs.ghars) {
           const pakka = isGharPakka(g);
+          const rankCountInG = g.cards.filter((c) => c.value === g.value).length;
+          const isVisiblyFull = Boolean(g.confirmedFull || rankCountInG >= 3);
           const gBox = document.createElement('div');
           gBox.className = `ghar-box ${g.ownerTeam === 'A' ? 'team-a-border' : 'team-b-border'}`;
           const lbl = document.createElement('div');
           lbl.className = 'ghar-label';
           lbl.textContent = `🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam} • ${
-            pakka ? (g.confirmedFull ? 'FULL (CONFIRMED)' : (g.hasShamil ? 'SHAMIL' : 'PAKKA')) : 'KACHA'
+            pakka ? (isVisiblyFull ? 'FULL (CONFIRMED)' : (g.hasShamil ? 'SHAMIL' : 'PAKKA')) : 'KACHA'
           }`;
           const row = document.createElement('div');
           row.className = 'ghar-cards-row';
@@ -2126,6 +2140,9 @@
             return ev.mergedFromValue
               ? `${who} broke ${rankLabel(ev.mergedFromValue)} Ghar → added to ${rankLabel(ev.gharValue)} Ghar with ${c}`
               : `${who} broke Ghar → ${rankLabel(ev.gharValue)} with ${c}`;
+          }
+          if (ev.confirmedFull && (ev.mode === 'upar' || ev.mode === 'shamil')) {
+            return `${who} (${ev.mode.toUpperCase()} — FULL!) ${c} into ${rankLabel(ev.gharValue)} Ghar`;
           }
           return `${who} (${ev.mode.toUpperCase()}) ${c} into ${rankLabel(ev.gharValue)} Ghar`;
         }

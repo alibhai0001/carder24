@@ -935,6 +935,53 @@ function runTests() {
   assert.equal(mergeKachaOppState.ghars[0].id, 1);
   assert.equal(mergeKachaOppState.ghars[0].cards.length, 6, 'Team K Ghar now holds 3 + 2 + 1 = 6 cards');
 
+  // 4v. Once a Ghar is already Full (confirmedFull) or already Shamil by team, Shamil option must NOT repeat (only Upar/Collect!)
+  const noRepeatShamilState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('Q-hearts'), pick('Q-clubs')],
+      1: [pick('2-clubs')],
+      2: [pick('Q-spades')],
+      3: [pick('5-diamonds')],
+    },
+    poolLoose: [pick('4-hearts'), pick('8-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 12,
+        cards: [pick('7-clubs'), pick('5-hearts'), pick('Q-diamonds')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: true,
+        shamilSeats: [2],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 12,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const afterPartnerShamilMoves = getLegalMoves(noRepeatShamilState, 0);
+  assert.equal(
+    afterPartnerShamilMoves.some((m) => m.mode === 'shamil'),
+    false,
+    'Once Team already called Shamil on Q Ghar, Shamil must NOT appear again (use Upar to confirm FULL!)'
+  );
+  const uparConfirmMove = afterPartnerShamilMoves.find((m) => m.mode === 'upar');
+  assert.ok(uparConfirmMove, 'Upar must be available when holding 2 copies');
+  applyMove(noRepeatShamilState, 0, uparConfirmMove);
+  assert.equal(noRepeatShamilState.ghars[0].confirmedFull, true, 'Upar after Shamil confirms Ghar FULL');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
