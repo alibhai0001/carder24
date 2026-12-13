@@ -225,6 +225,10 @@
     .seat-box.active-turn {
       filter: drop-shadow(0 0 14px rgba(245, 196, 81, 0.55));
     }
+    .seat-box.dealing-active {
+      background: rgba(245, 196, 81, 0.14);
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.72), 0 0 22px rgba(245, 196, 81, 0.4);
+    }
     .seat-north { grid-area: north; }
     .seat-east  { grid-area: east; }
     .seat-west  { grid-area: west; }
@@ -1826,9 +1830,9 @@
         return div;
       }
 
-      function flyVisualCard(fromRect, toRect, card, durationMs = 380, delayMs = 0) {
+      function flyVisualCard(fromRect, toRect, card, durationMs = 380, delayMs = 0, closed = false) {
         if (typeof document.body.animate !== 'function' || !fromRect.width || !toRect.width) return;
-        const cardEl = renderCardEl(card, false);
+        const cardEl = renderCardEl(card, closed);
         cardEl.classList.add('fly-visual-card');
         document.body.appendChild(cardEl);
 
@@ -2183,16 +2187,93 @@
         return match.runId === myRun;
       }
 
+      function setDealerDealingHighlight(dealerSeat) {
+        for (let s = 0; s < 4; s++) {
+          const box = document.getElementById(`seat-box-${s}`);
+          if (box) box.classList.toggle('dealing-active', s === dealerSeat);
+        }
+      }
+
+      async function animateDealerRemainingDeal(rs, preBidderHand, postHands, myRun) {
+        const preSet = new Set(preBidderHand.map((c) => c.id));
+        const packetsLeft = {
+          0: rs.bidder === 0 ? postHands[0].filter((c) => !preSet.has(c.id)) : [...postHands[0]],
+          1: rs.bidder === 1 ? postHands[1].filter((c) => !preSet.has(c.id)) : [...postHands[1]],
+          2: rs.bidder === 2 ? postHands[2].filter((c) => !preSet.has(c.id)) : [...postHands[2]],
+          3: rs.bidder === 3 ? postHands[3].filter((c) => !preSet.has(c.id)) : [...postHands[3]],
+        };
+        rs.hands = {
+          0: rs.bidder === 0 ? [...preBidderHand] : [],
+          1: rs.bidder === 1 ? [...preBidderHand] : [],
+          2: rs.bidder === 2 ? [...preBidderHand] : [],
+          3: rs.bidder === 3 ? [...preBidderHand] : [],
+        };
+        setDealerDealingHighlight(rs.dealer);
+        renderTable();
+
+        const dealerRect = document.getElementById(`seat-box-${rs.dealer}`).getBoundingClientRect();
+        const order = [nextSeat(rs.bidder), nextSeat(nextSeat(rs.bidder)), rs.dealer, rs.bidder];
+        for (let cycle = 0; cycle < 3; cycle++) {
+          for (const targetSeat of order) {
+            if (cycle === 2 && targetSeat === rs.bidder) continue;
+            if (match.runId !== myRun) {
+              setDealerDealingHighlight(-1);
+              return false;
+            }
+            el.poolStatus.textContent = `🃏 ${SEAT_NAMES[rs.dealer]} dealing 4 cards to ${SEAT_NAMES[targetSeat]}...`;
+            const targetRect = document.getElementById(`seat-box-${targetSeat}`).getBoundingClientRect();
+            for (let k = 0; k < 4; k++) {
+              flyVisualCard(dealerRect, targetRect, null, 230, k * 40, true);
+            }
+            await sleep(220);
+            if (match.runId !== myRun) {
+              setDealerDealingHighlight(-1);
+              return false;
+            }
+            const chunk = packetsLeft[targetSeat].splice(0, 4);
+            rs.hands[targetSeat] = sortHand([...rs.hands[targetSeat], ...chunk]);
+            renderTable();
+            await sleep(110);
+          }
+        }
+        rs.hands = {
+          0: sortHand(postHands[0]),
+          1: sortHand(postHands[1]),
+          2: sortHand(postHands[2]),
+          3: sortHand(postHands[3]),
+        };
+        setDealerDealingHighlight(-1);
+        renderTable();
+        return match.runId === myRun;
+      }
+
       async function executeHumanMove(move) {
         const myRun = match.runId;
         clearDragGhost();
         match.selectedHandIdx = null;
+        const wasOpening = !match.rs.openingMoveDone;
+        const preBidderHand = wasOpening ? match.rs.hands[0].filter((_, i) => i !== move.handIndex) : null;
         const ev = applyMove(match.rs, 0, move);
         animateMoveVisuals(ev);
         renderEventVisualBanner(ev);
-        renderTable();
-        await sleep(520);
-        if (match.runId !== myRun) return;
+        if (wasOpening) {
+          const postHands = {
+            0: [...match.rs.hands[0]],
+            1: [...match.rs.hands[1]],
+            2: [...match.rs.hands[2]],
+            3: [...match.rs.hands[3]],
+          };
+          match.rs.hands = { 0: [...preBidderHand], 1: [], 2: [], 3: [] };
+          renderTable();
+          await sleep(460);
+          if (match.runId !== myRun) return;
+          const dealtOk = await animateDealerRemainingDeal(match.rs, preBidderHand, postHands, myRun);
+          if (!dealtOk) return;
+        } else {
+          renderTable();
+          await sleep(520);
+          if (match.runId !== myRun) return;
+        }
         advanceTurnLoop(myRun);
       }
 
@@ -2205,12 +2286,34 @@
           const ok = await waitForAIStep(seat, `${SEAT_NAMES[seat]}'s turn...`, myRun);
           if (!ok) return;
 
+          const wasOpening = !rs.openingMoveDone;
           const move = chooseAIMove(rs, seat);
+          const preBidderHand = wasOpening ? rs.hands[rs.bidder].filter((_, i) => i !== move.handIndex) : null;
           const ev = applyMove(rs, seat, move);
           animateMoveVisuals(ev);
           renderEventVisualBanner(ev);
-          renderTable();
-          await sleep(600);
+          if (wasOpening) {
+            const postHands = {
+              0: [...rs.hands[0]],
+              1: [...rs.hands[1]],
+              2: [...rs.hands[2]],
+              3: [...rs.hands[3]],
+            };
+            rs.hands = {
+              0: rs.bidder === 0 ? [...preBidderHand] : [],
+              1: rs.bidder === 1 ? [...preBidderHand] : [],
+              2: rs.bidder === 2 ? [...preBidderHand] : [],
+              3: rs.bidder === 3 ? [...preBidderHand] : [],
+            };
+            renderTable();
+            await sleep(500);
+            if (match.runId !== myRun) return;
+            const dealtOk = await animateDealerRemainingDeal(rs, preBidderHand, postHands, myRun);
+            if (!dealtOk) return;
+          } else {
+            renderTable();
+            await sleep(600);
+          }
         }
 
         if (match.runId !== myRun) return;
@@ -2364,23 +2467,42 @@
         const pool = match._pendingPool;
         el.dealerDealControls.classList.add('hidden');
         match.awaitingHumanDeal = false;
+        setDealerDealingHighlight(rs.dealer);
+
+        const dealerRect = document.getElementById(`seat-box-${rs.dealer}`).getBoundingClientRect();
+        const bidderRect = document.getElementById(`seat-box-${rs.bidder}`).getBoundingClientRect();
+        const poolRect = el.poolContents.getBoundingClientRect();
 
         let idx = 0;
         while (idx < 4) {
-          if (match.runId !== myRun) return;
+          if (match.runId !== myRun) { setDealerDealingHighlight(-1); return; }
+          el.poolStatus.textContent = `🃏 ${SEAT_NAMES[rs.dealer]} dealing to ${SEAT_NAMES[rs.bidder]}...`;
+          for (let k = 0; k < batchSize && idx + k < 4; k++) {
+            flyVisualCard(dealerRect, bidderRect, null, 240, k * 55, true);
+          }
+          await sleep(230);
+          if (match.runId !== myRun) { setDealerDealingHighlight(-1); return; }
           for (let k = 0; k < batchSize && idx + k < 4; k++) {
             rs.hands[rs.bidder] = sortHand([...rs.hands[rs.bidder], bHand[idx + k]]);
           }
           renderTable();
-          await sleep(220);
-          if (match.runId !== myRun) return;
+          await sleep(140);
+
+          if (match.runId !== myRun) { setDealerDealingHighlight(-1); return; }
+          el.poolStatus.textContent = `🃏 ${SEAT_NAMES[rs.dealer]} dealing closed cards to Pool...`;
+          for (let k = 0; k < batchSize && idx + k < 4; k++) {
+            flyVisualCard(dealerRect, poolRect, null, 240, k * 55, true);
+          }
+          await sleep(230);
+          if (match.runId !== myRun) { setDealerDealingHighlight(-1); return; }
           for (let k = 0; k < batchSize && idx + k < 4; k++) {
             rs.poolLoose.push(pool[idx + k]);
           }
           renderTable();
-          await sleep(220);
+          await sleep(140);
           idx += batchSize;
         }
+        setDealerDealingHighlight(-1);
 
         if (match.runId !== myRun) return;
         if (rs.bidder === 0) {
@@ -2488,6 +2610,7 @@
         match.runId++;
         clearDragGhost();
         clearAITimers();
+        setDealerDealingHighlight(-1);
         el.bidModal.classList.add('hidden');
         el.summaryModal.classList.add('hidden');
         el.jDrawStatus.classList.add('hidden');

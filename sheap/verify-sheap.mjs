@@ -983,6 +983,7 @@ function runTests() {
   assert.ok(inlineScript.includes('summaryPeesaBanner'), 'Must show exact Peesa status at round end');
   assert.ok(inlineScript.includes('poolBidPill'), 'Must display requested Ghar at step 1');
   assert.ok(inlineScript.includes('lastCollectCards'), 'Must display played card + collected Ghar/cards');
+  assert.ok(inlineScript.includes('animateDealerRemainingDeal'), 'Must visually animate dealer dealing cards');
   assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');
   assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
