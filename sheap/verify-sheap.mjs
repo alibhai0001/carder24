@@ -1252,6 +1252,63 @@ function runTests() {
   );
   assert.ok(westFollow, 'West (Team B) with 0 Kings can follow East Shamil via 6♠ + 7♣');
 
+  // 4aa. Partner playing Upar (1 copy) + Builder playing Shamil (2 copies) proves only 3 copies (4th may be with Opponent!) -> MUST NOT mark confirmedFull!
+  const uparThenShamilState = {
+    dealer: 1,
+    bidder: 2,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-hearts'), pick('K-diamonds'), pick('3-clubs')], // Builder (seat 0) holds 2 Kings!
+      1: [pick('K-spades')], // 4th King is actually with Opponent (East)!
+      2: [pick('K-clubs'), pick('5-hearts')], // Partner (seat 2) holds ONLY 1 King -> plays Upar!
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('7-hearts')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('9-clubs'), pick('4-hearts')],
+        ownerTeam: 'A',
+        builderSeat: 0,
+        isPakka: false,
+        hasShamil: false,
+        shamilSeats: [],
+        shamilBreakSeats: [],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    finalRoundLastCaptureTeam: null,
+    turn: 2,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const partnerUparOnly = getLegalMoves(uparThenShamilState, 2).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'upar' && m.handCard.id === 'K-clubs'
+  );
+  assert.ok(partnerUparOnly, 'Partner with 1 King can play Upar');
+  applyMove(uparThenShamilState, 2, partnerUparOnly);
+  assert.equal(uparThenShamilState.ghars[0].confirmedFull, false, 'Partner Upar alone is NOT full');
+
+  const builderShamilAfterUpar = getLegalMoves(uparThenShamilState, 0).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.handCard.id === 'K-hearts'
+  );
+  assert.ok(builderShamilAfterUpar, 'Builder with 2 Kings gets Shamil option after Partner Upar');
+  applyMove(uparThenShamilState, 0, builderShamilAfterUpar);
+  assert.equal(
+    uparThenShamilState.ghars[0].confirmedFull,
+    false,
+    'Partner Upar (1) + Builder Shamil (2) = only 3 proven Kings (East still holds K♠) -> MUST NOT be confirmedFull!'
+  );
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -1320,6 +1377,7 @@ function runTests() {
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
   assert.ok(inlineScript.includes('finalRoundLastCaptureTeam'), 'Must track final 1-card round capture for end-of-round sweep');
   assert.ok(inlineScript.includes('ghar-shamil-pill') && inlineScript.includes('🤝 Shamil:'), 'Must show who is Shamil in each Ghar');
+  assert.ok(!inlineScript.includes(": 'Full';"), 'Shamil option on own Ghar must NOT unconditionally say Full');
   const ids = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of ids) {
     assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in sheap/index.html`);

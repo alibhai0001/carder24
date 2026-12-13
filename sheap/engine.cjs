@@ -723,6 +723,7 @@
         isPakka: false,
         hasShamil: false,
         shamilSeats: [],
+        shamilBreakSeats: [],
         uparSeats: [],
         confirmedFull: false,
       };
@@ -752,13 +753,20 @@
       } else {
         ghar.cards.push(...addedCards);
         ghar.shamilSeats = ghar.shamilSeats || [];
+        ghar.shamilBreakSeats = ghar.shamilBreakSeats || [];
         ghar.uparSeats = ghar.uparSeats || [];
         if (move.mode === 'shamil') {
           ghar.hasShamil = true;
           if (!ghar.shamilSeats.includes(seat)) ghar.shamilSeats.push(seat);
+          if (playedCard.value < ghar.value && team === ghar.ownerTeam) {
+            if (!ghar.shamilBreakSeats.includes(seat)) ghar.shamilBreakSeats.push(seat);
+          } else {
+            ghar.shamilBreakSeats = ghar.shamilBreakSeats.filter((s) => s !== seat);
+          }
         }
         if (move.mode === 'upar') {
           if (!ghar.uparSeats.includes(seat)) ghar.uparSeats.push(seat);
+          ghar.shamilBreakSeats = ghar.shamilBreakSeats.filter((s) => s !== seat);
         }
         if (move.mode === 'upgrade') {
           ghar.value = move.newTargetValue;
@@ -766,20 +774,29 @@
           ghar.builderSeat = seat;
           ghar.hasShamil = false;
           ghar.shamilSeats = [];
+          ghar.shamilBreakSeats = [];
           ghar.uparSeats = [];
           ghar.confirmedFull = false;
         }
-        // Confirmed Full to BOTH owner partners once owner-team Shamil was followed by Upar, both called Shamil, or 3 rank cards inside Ghar
+        // Confirmed Full ONLY when rank cards proven in ownerTeam (inside Ghar + guaranteed in owner hands) >= 4!
         const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
         const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
         const rankInGhar = ghar.cards.filter((c) => c.value === ghar.value).length;
-        const teamSignaledBoth =
-          ownerShamil.length >= 2 ||
-          (ownerShamil.length > 0 &&
-            (ownerUpar.some((s) => s !== ownerShamil[0]) ||
-              (ownerUpar.length > 0 && rankInGhar >= 2) ||
-              rankInGhar >= 3));
-        if (ghar.hasShamil && teamSignaledBoth) {
+        const ownerSeats = ghar.ownerTeam === 'A' ? [0, 2] : [1, 3];
+        const minInOwnerHands = ownerSeats.reduce((sum, s) => {
+          if (ghar.shamilBreakSeats.includes(s)) return sum + 2;
+          if (ownerShamil.includes(s)) return sum + 1;
+          if (s === ghar.builderSeat) return sum + 1;
+          if (
+            typeof ghar.builderSeat !== 'number' &&
+            ownerUpar.includes(s) &&
+            ownerShamil.some((os) => os !== s)
+          ) {
+            return sum + 1;
+          }
+          return sum;
+        }, 0);
+        if (ghar.hasShamil && ownerShamil.length > 0 && rankInGhar + minInOwnerHands >= 4) {
           ghar.confirmedFull = true;
         }
         ghar.isPakka = isGharPakka(ghar);

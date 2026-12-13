@@ -1496,6 +1496,7 @@
             isPakka: false,
             hasShamil: false,
             shamilSeats: [],
+            shamilBreakSeats: [],
             uparSeats: [],
             confirmedFull: false,
           };
@@ -1524,13 +1525,20 @@
           } else {
             ghar.cards.push(...added);
             ghar.shamilSeats = ghar.shamilSeats || [];
+            ghar.shamilBreakSeats = ghar.shamilBreakSeats || [];
             ghar.uparSeats = ghar.uparSeats || [];
             if (move.mode === 'shamil') {
               ghar.hasShamil = true;
               if (!ghar.shamilSeats.includes(seat)) ghar.shamilSeats.push(seat);
+              if (played.value < ghar.value && team === ghar.ownerTeam) {
+                if (!ghar.shamilBreakSeats.includes(seat)) ghar.shamilBreakSeats.push(seat);
+              } else {
+                ghar.shamilBreakSeats = ghar.shamilBreakSeats.filter((s) => s !== seat);
+              }
             }
             if (move.mode === 'upar') {
               if (!ghar.uparSeats.includes(seat)) ghar.uparSeats.push(seat);
+              ghar.shamilBreakSeats = ghar.shamilBreakSeats.filter((s) => s !== seat);
             }
             if (move.mode === 'upgrade') {
               ghar.value = move.newTargetValue;
@@ -1538,19 +1546,28 @@
               ghar.builderSeat = seat;
               ghar.hasShamil = false;
               ghar.shamilSeats = [];
+              ghar.shamilBreakSeats = [];
               ghar.uparSeats = [];
               ghar.confirmedFull = false;
             }
             const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
             const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
             const rankInGhar = ghar.cards.filter((c) => c.value === ghar.value).length;
-            const teamSignaledBoth =
-              ownerShamil.length > 0 &&
-              (ownerUpar.some((s) => s !== ownerShamil[0]) ||
-                ownerShamil.length >= 2 ||
-                (ownerUpar.length > 0 && rankInGhar >= 2) ||
-                rankInGhar >= 3);
-            if (ghar.hasShamil && teamSignaledBoth) {
+            const ownerSeats = ghar.ownerTeam === 'A' ? [0, 2] : [1, 3];
+            const minInOwnerHands = ownerSeats.reduce((sum, s) => {
+              if (ghar.shamilBreakSeats.includes(s)) return sum + 2;
+              if (ownerShamil.includes(s)) return sum + 1;
+              if (s === ghar.builderSeat) return sum + 1;
+              if (
+                typeof ghar.builderSeat !== 'number' &&
+                ownerUpar.includes(s) &&
+                ownerShamil.some((os) => os !== s)
+              ) {
+                return sum + 1;
+              }
+              return sum;
+            }, 0);
+            if (ghar.hasShamil && ownerShamil.length > 0 && rankInGhar + minInOwnerHands >= 4) {
               ghar.confirmedFull = true;
             }
             ghar.isPakka = isGharPakka(ghar);
@@ -2376,20 +2393,32 @@
         if (m.type === 'add_to_ghar') {
           const gObj = rs.ghars.find((x) => x.id === m.gharId);
           if (m.mode === 'shamil') {
-            const partnerShamilInOpp = Boolean(
+            const partnerShamilInGhar = Boolean(
               gObj &&
-                gObj.ownerTeam !== teamOf(0) &&
                 gObj.shamilSeats &&
-                gObj.shamilSeats.some((s) => teamOf(s) === teamOf(0))
+                gObj.shamilSeats.some((s) => s !== 0 && teamOf(s) === teamOf(0))
             );
-            const whoGhar = partnerShamilInOpp
-              ? 'Partner Shamil'
-              : gObj && gObj.ownerTeam !== teamOf(0)
-                ? 'Opp'
-                : 'Full';
-            return `🤝 Shamil (${whoGhar}) ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
+            const tag =
+              gObj && gObj.ownerTeam !== teamOf(0)
+                ? partnerShamilInGhar
+                  ? ' (Partner Shamil)'
+                  : ' (Opp)'
+                : partnerShamilInGhar
+                  ? ' (Confirm Full)'
+                  : '';
+            return `🤝 Shamil${tag} ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
           }
-          if (m.mode === 'upar') return `⬆ Upar (Pakka ${rankLabel(m.newTargetValue)})`;
+          if (m.mode === 'upar') {
+            const partnerCalledShamil = Boolean(
+              gObj &&
+                gObj.ownerTeam === teamOf(0) &&
+                gObj.shamilSeats &&
+                gObj.shamilSeats.some((s) => s !== 0 && teamOf(s) === teamOf(0))
+            );
+            return partnerCalledShamil
+              ? `⬆ Upar (Pakka + Full ${rankLabel(m.newTargetValue)})`
+              : `⬆ Upar (Pakka ${rankLabel(m.newTargetValue)})`;
+          }
           if (m.mode === 'upgrade') {
             if (m.targetGharId && gObj) {
               return `🔨 Break ${rankLabel(gObj.value)} → Add to ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
