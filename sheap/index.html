@@ -1383,6 +1383,9 @@
       function applyMove(rs, seat, move) {
         const hand = rs.hands[seat];
         const team = teamOf(seat);
+        const inFinalSingleRound =
+          Boolean(rs.openingMoveDone) &&
+          [0, 1, 2, 3].every((s) => rs.hands[s].length <= 1);
         const [played] = hand.splice(move.handIndex, 1);
         const event = {
           seat,
@@ -1424,6 +1427,9 @@
 
           rs.captured[team].push(...capturedCards);
           rs.lastCaptureTeam = team;
+          if (inFinalSingleRound) {
+            rs.finalRoundLastCaptureTeam = team;
+          }
           if (move.isSheap && rs.poolLoose.length === 0 && rs.ghars.length === 0) {
             rs.sheaps[team] += 1;
             event.isSheap = true;
@@ -1520,7 +1526,11 @@
         const totalLeft =
           rs.hands[0].length + rs.hands[1].length + rs.hands[2].length + rs.hands[3].length;
         if (totalLeft === 0) {
-          const sweepTeam = rs.lastCaptureTeam || teamOf(rs.dealer);
+          const sweepTeam = rs.finalRoundLastCaptureTeam || teamOf(rs.dealer);
+          rs.finalSweepTeam = sweepTeam;
+          rs.finalSweepReason = rs.finalRoundLastCaptureTeam
+            ? 'final_round_capture'
+            : 'dealer_default';
           if (rs.poolLoose.length > 0) {
             rs.captured[sweepTeam].push(...rs.poolLoose);
             rs.poolLoose = [];
@@ -2651,7 +2661,12 @@
           el.summaryCardsWrap.appendChild(box);
         }
 
-        el.summaryNote.textContent = note;
+        const sweepNote = match.rs.finalSweepTeam
+          ? match.rs.finalSweepReason === 'final_round_capture'
+            ? ` • Final Pool Sweep: Team ${match.rs.finalSweepTeam} (last 1-card turn collector)`
+            : ` • Final Pool Sweep: Team ${match.rs.finalSweepTeam} (Devider default — no final capture)`
+          : '';
+        el.summaryNote.textContent = note + sweepNote;
         el.btnNextRound.textContent = winnerTeam ? 'Play New Match' : 'Start Next Round →';
         el.btnNextRound.dataset.matchOver = winnerTeam ? '1' : '0';
         el.summaryModal.classList.remove('hidden');
@@ -2694,6 +2709,7 @@
           captured: { A: [], B: [] },
           sheaps: { A: 0, B: 0 },
           lastCaptureTeam: null,
+          finalRoundLastCaptureTeam: null,
           turn: bidder,
           nextGharId: 1,
           roundOver: false,

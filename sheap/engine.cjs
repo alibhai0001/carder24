@@ -278,6 +278,7 @@
       captured: { A: [], B: [] },
       sheaps: { A: 0, B: 0 },
       lastCaptureTeam: null,
+      finalRoundLastCaptureTeam: null,
       turn: bidder,
       nextGharId: 1,
       roundOver: false,
@@ -631,6 +632,9 @@
    * Executes a move on `roundState` (mutating in-place and returning a structured event log).
    */
   function applyMove(roundState, seat, move) {
+    const inFinalSingleRound =
+      Boolean(roundState.openingMoveDone) &&
+      [0, 1, 2, 3].every((s) => roundState.hands[s].length <= 1);
     const hand = roundState.hands[seat];
     const team = teamOf(seat);
     const [playedCard] = hand.splice(move.handIndex, 1);
@@ -660,6 +664,9 @@
 
       roundState.captured[team].push(...capturedCards);
       roundState.lastCaptureTeam = team;
+      if (inFinalSingleRound) {
+        roundState.finalRoundLastCaptureTeam = team;
+      }
 
       if (move.isSheap && roundState.poolLoose.length === 0 && roundState.ghars.length === 0) {
         roundState.sheaps[team] += 1;
@@ -769,8 +776,12 @@
       roundState.hands[3].length;
 
     if (remainingCards === 0) {
-      // Sweep remaining loose cards + Ghars to whichever team made the last capture
-      const sweepTeam = roundState.lastCaptureTeam || teamOf(roundState.dealer);
+      // Final-round capture gets leftover pool; if nobody collected in the final 1-card round, ALL goes to Dealer!
+      const sweepTeam = roundState.finalRoundLastCaptureTeam || teamOf(roundState.dealer);
+      roundState.finalSweepTeam = sweepTeam;
+      roundState.finalSweepReason = roundState.finalRoundLastCaptureTeam
+        ? 'final_round_capture'
+        : 'dealer_default';
       if (roundState.poolLoose.length > 0) {
         roundState.captured[sweepTeam].push(...roundState.poolLoose);
         roundState.poolLoose = [];

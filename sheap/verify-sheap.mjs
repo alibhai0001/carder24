@@ -1041,6 +1041,90 @@ function runTests() {
   assert.equal(dealerThrowChoice.type, 'throw', 'Without Chadha, Dealer still throws 4♣ to save Full K Ghar collector for last turn!');
   assert.equal(dealerThrowChoice.handCard.id, '4-clubs');
 
+  // 4y. Final 1-card round sweep rule:
+  // If nobody captures in the final single-card round, remaining pool goes to the Dealer's team
+  // (even if an earlier round capture belonged to the other team).
+  const finalDealerFallbackState = {
+    dealer: 3, // Team B (West) is dealer
+    bidder: 0,
+    pointSuit: 'spades',
+    deck: [],
+    hands: { 0: [pick('2-clubs')], 1: [], 2: [], 3: [] },
+    poolLoose: [pick('Q-spades'), pick('7-hearts')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: 'A', // Earlier capture was Team A, NOT in final 1-card round
+    finalRoundLastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  applyMove(finalDealerFallbackState, 0, { type: 'throw', handIndex: 0 });
+  assert.equal(finalDealerFallbackState.roundOver, true);
+  assert.equal(
+    finalDealerFallbackState.finalSweepTeam,
+    'B',
+    'With no capture in the final 1-card round, pool goes to Dealer team B'
+  );
+  assert.equal(finalDealerFallbackState.finalSweepReason, 'dealer_default');
+  assert.deepEqual(
+    finalDealerFallbackState.captured.B.map((c) => c.id).sort(),
+    ['2-clubs', '7-hearts', 'Q-spades'].sort(),
+    'Dealer team sweeps all remaining pool cards when final 1-card round has no capture'
+  );
+  assert.equal(finalDealerFallbackState.captured.A.length, 0);
+
+  // If someone DOES capture in the final 1-card round, the last capturer in that final round sweeps the pool.
+  const finalCaptureSweepState = {
+    dealer: 3, // Team B
+    bidder: 0,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('9-clubs')],
+      1: [pick('2-spades')],
+      2: [pick('3-hearts')],
+      3: [pick('4-diamonds')],
+    },
+    poolLoose: [pick('9-diamonds'), pick('K-spades')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: 'B',
+    finalRoundLastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  applyMove(finalCaptureSweepState, 0, {
+    type: 'capture',
+    handIndex: 0,
+    looseIds: ['9-diamonds'],
+    gharIds: [],
+  });
+  assert.equal(finalCaptureSweepState.finalRoundLastCaptureTeam, 'A');
+  applyMove(finalCaptureSweepState, 1, { type: 'throw', handIndex: 0 });
+  applyMove(finalCaptureSweepState, 2, { type: 'throw', handIndex: 0 });
+  applyMove(finalCaptureSweepState, 3, { type: 'throw', handIndex: 0 });
+  assert.equal(finalCaptureSweepState.roundOver, true);
+  assert.equal(
+    finalCaptureSweepState.finalSweepTeam,
+    'A',
+    'Final 1-card round capturer Team A sweeps the remaining pool over Dealer'
+  );
+  assert.equal(finalCaptureSweepState.finalSweepReason, 'final_round_capture');
+  assert.deepEqual(
+    finalCaptureSweepState.captured.A.map((c) => c.id).sort(),
+    ['2-spades', '3-hearts', '4-diamonds', '9-clubs', '9-diamonds', 'K-spades'].sort()
+  );
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -1103,6 +1187,7 @@ function runTests() {
   assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');
   assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
   assert.ok(inlineScript.includes('absorbMatchingLoose'), 'Must absorb matching loose cards into Ghar');
+  assert.ok(inlineScript.includes('finalRoundLastCaptureTeam'), 'Must track final 1-card round capture for end-of-round sweep');
   const ids = [...inlineScript.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of ids) {
     assert.ok(html.includes(`id="${id}"`), `Missing DOM id="${id}" in sheap/index.html`);
