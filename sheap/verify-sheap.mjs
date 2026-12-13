@@ -885,6 +885,56 @@ function runTests() {
   assert.notEqual(partnerDecision.type, 'capture', '0-pt Partner must NEVER collect Shamil/Full Team Ghar while K♠ is with teammate!');
   assert.equal(partnerDecision.handCard.id, '3-clubs');
 
+  // 4u. Break Opponent's Kacha Ghar (9) with hand card (4) and add/merge directly into existing Team A Ghar (K=13)!
+  const mergeKachaOppState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('4-hearts')], // No K in hand, only 4♥ to break Opp's Kacha 9 -> merge into Team A's K Ghar (13)!
+      1: [pick('2-clubs')],
+      2: [pick('K-spades')],
+      3: [pick('5-diamonds')],
+    },
+    poolLoose: [pick('3-hearts')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('10-diamonds'), pick('3-clubs'), pick('K-clubs')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: false,
+      },
+      {
+        id: 2,
+        value: 9,
+        cards: [pick('4-clubs'), pick('5-clubs')], // Kacha (sum 9 === 9), Opponent Team B!
+        ownerTeam: 'B',
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 3,
+    roundOver: false,
+  };
+  const mergeMove = getLegalMoves(mergeKachaOppState, 0).find(
+    (m) => m.type === 'add_to_ghar' && m.mode === 'upgrade' && m.gharId === 2 && m.targetGharId === 1
+  );
+  assert.ok(mergeMove, 'Must allow breaking Opponent Kacha 9 Ghar + 4♥ to merge into Team A K Ghar (13)');
+  applyMove(mergeKachaOppState, 0, mergeMove);
+  assert.equal(mergeKachaOppState.ghars.length, 1, 'Broken Opponent Ghar must merge into Team A Ghar');
+  assert.equal(mergeKachaOppState.ghars[0].id, 1);
+  assert.equal(mergeKachaOppState.ghars[0].cards.length, 6, 'Team K Ghar now holds 3 + 2 + 1 = 6 cards');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {

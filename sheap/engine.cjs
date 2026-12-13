@@ -540,14 +540,17 @@
           }
         }
 
-        // Upgrade Kacha (unlocked: card sum === ghar.value) Ghar to higher target V (9..13) if player holds V
+        // Upgrade Kacha (unlocked: card sum === ghar.value) Ghar to higher target V (9..13),
+        // OR break Opponent/Kacha Ghar and merge it directly into an existing Team Ghar of value V!
         if (!isGharPakka(g)) {
           const baseCombined = g.value + hc.value;
           if (baseCombined <= 13) {
             for (let target = Math.max(9, baseCombined); target <= 13; target++) {
               if (target <= g.value) continue;
-              if ((countByValue[target] || 0) < 1) continue;
-              if (ghars.some((other) => other.id !== g.id && other.value === target)) continue;
+              const existingTargetGhar = ghars.find((other) => other.id !== g.id && other.value === target);
+              if (existingTargetGhar && existingTargetGhar.ownerTeam !== team) continue;
+              if (!existingTargetGhar && (countByValue[target] || 0) < 1) continue;
+              const targetGharId = existingTargetGhar ? existingTargetGhar.id : null;
               const neededLoose = target - baseCombined;
               if (neededLoose === 0) {
                 moves.push({
@@ -555,6 +558,7 @@
                   handIndex: hi,
                   handCard: hc,
                   gharId: g.id,
+                  targetGharId,
                   usedLooseIndices: absorbMatchingLoose(loose, [], target, pointSuit),
                   mode: 'upgrade',
                   newTargetValue: target,
@@ -571,6 +575,7 @@
                     handIndex: hi,
                     handCard: hc,
                     gharId: g.id,
+                    targetGharId,
                     usedLooseIndices: absorbMatchingLoose(loose, sub, target, pointSuit),
                     mode: 'upgrade',
                     newTargetValue: target,
@@ -685,37 +690,47 @@
       });
       roundState.poolLoose = remainingLoose;
 
-      ghar.cards.push(...addedCards);
-      ghar.shamilSeats = ghar.shamilSeats || [];
-      ghar.uparSeats = ghar.uparSeats || [];
-      if (move.mode === 'shamil') {
-        ghar.hasShamil = true;
-        if (!ghar.shamilSeats.includes(seat)) ghar.shamilSeats.push(seat);
+      if (move.mode === 'upgrade' && move.targetGharId) {
+        const targetGhar = roundState.ghars.find((x) => x.id === move.targetGharId);
+        event.mergedFromValue = ghar.value;
+        targetGhar.cards.push(...ghar.cards, ...addedCards);
+        targetGhar.isPakka = isGharPakka(targetGhar);
+        roundState.ghars = roundState.ghars.filter((x) => x.id !== ghar.id);
+        event.mode = move.mode;
+        event.gharValue = targetGhar.value;
+      } else {
+        ghar.cards.push(...addedCards);
+        ghar.shamilSeats = ghar.shamilSeats || [];
+        ghar.uparSeats = ghar.uparSeats || [];
+        if (move.mode === 'shamil') {
+          ghar.hasShamil = true;
+          if (!ghar.shamilSeats.includes(seat)) ghar.shamilSeats.push(seat);
+        }
+        if (move.mode === 'upar') {
+          if (!ghar.uparSeats.includes(seat)) ghar.uparSeats.push(seat);
+        }
+        if (move.mode === 'upgrade') {
+          ghar.value = move.newTargetValue;
+          ghar.ownerTeam = team;
+          ghar.hasShamil = false;
+          ghar.shamilSeats = [];
+          ghar.uparSeats = [];
+          ghar.confirmedFull = false;
+        }
+        // Confirmed Full to BOTH owner partners once owner-team Shamil was followed by owner-team Upar (or 4 rank cards visible)
+        const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
+        const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
+        const teamSignaledBoth =
+          ownerShamil.length > 0 &&
+          (ownerUpar.some((s) => s !== ownerShamil[0]) ||
+            (ownerUpar.length > 0 && ghar.cards.filter((c) => c.value === ghar.value).length >= 2));
+        if (ghar.hasShamil && ownerUpar.length > 0 && teamSignaledBoth) {
+          ghar.confirmedFull = true;
+        }
+        ghar.isPakka = isGharPakka(ghar);
+        event.mode = move.mode;
+        event.gharValue = ghar.value;
       }
-      if (move.mode === 'upar') {
-        if (!ghar.uparSeats.includes(seat)) ghar.uparSeats.push(seat);
-      }
-      if (move.mode === 'upgrade') {
-        ghar.value = move.newTargetValue;
-        ghar.ownerTeam = team;
-        ghar.hasShamil = false;
-        ghar.shamilSeats = [];
-        ghar.uparSeats = [];
-        ghar.confirmedFull = false;
-      }
-      // Confirmed Full to BOTH owner partners once owner-team Shamil was followed by owner-team Upar (or 4 rank cards visible)
-      const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
-      const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
-      const teamSignaledBoth =
-        ownerShamil.length > 0 &&
-        (ownerUpar.some((s) => s !== ownerShamil[0]) ||
-          (ownerUpar.length > 0 && ghar.cards.filter((c) => c.value === ghar.value).length >= 2));
-      if (ghar.hasShamil && ownerUpar.length > 0 && teamSignaledBoth) {
-        ghar.confirmedFull = true;
-      }
-      ghar.isPakka = isGharPakka(ghar);
-      event.mode = move.mode;
-      event.gharValue = ghar.value;
     } else if (move.type === 'throw') {
       roundState.poolLoose.push(playedCard);
     }
@@ -1004,22 +1019,26 @@
         const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || outsideGhar === 0));
         const usedLooseSet = new Set(m.usedLooseIndices);
         const remLooseCount = loose.length - usedLooseSet.size;
+        const gharsCountAfter = m.targetGharId ? ghars.length - 1 : ghars.length;
+        const targetG = m.targetGharId ? ghars.find((x) => x.id === m.targetGharId) : null;
         const targetValAfter = m.mode === 'upgrade' ? m.newTargetValue : g.value;
         const outsideAfter = unseenCopiesOf(targetValAfter);
         const gAfterIsFullSafe =
           outsideAfter === 0 ||
-          (m.mode !== 'upgrade' && Boolean(g && g.ownerTeam === team && g.confirmedFull));
+          (targetG
+            ? Boolean(targetG.ownerTeam === team && targetG.confirmedFull)
+            : m.mode !== 'upgrade' && Boolean(g && g.ownerTeam === team && g.confirmedFull));
         const otherCountAfter = (ghars.length - 1) + remLooseCount;
         const hasPartnerSheapShield =
           Boolean(g && g.ownerTeam === team) &&
           otherCountAfter === 1 &&
           ghars.some((o) => o.id !== g.id && o.ownerTeam === team);
 
-        // CRITICAL SHEAP RISK: if adding/breaking consumes remaining loose cards and leaves 1 NON-FULL Ghar ALONE,
+        // CRITICAL SHEAP RISK: if adding/breaking/merging consumes remaining loose cards or merges down to 1 NON-FULL Ghar ALONE,
         // next opponent holding its rank will immediately sweep it for +50 SHEAP!
         // (Allowed ONLY when the resulting Ghar is Full/Confirmed-Full, or on the last turn!)
         const exposesLoneGharSheap =
-          ghars.length === 1 &&
+          gharsCountAfter === 1 &&
           remLooseCount === 0 &&
           !isLastTurn(roundState) &&
           !gAfterIsFullSafe &&
@@ -1058,8 +1077,14 @@
             score += 75 + hcPts * 5;
           }
         } else if (m.mode === 'upgrade') {
-          score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
-          if (isStrandedPoint) score += 65 + hcPts * 4;
+          const brokenPts = g ? sumPoints(g.cards, ps) : 0;
+          if (m.targetGharId && targetG) {
+            const targetIsFull = targetG.confirmedFull || outsideAfter === 0;
+            score += 78 + (g && g.ownerTeam !== team ? 35 + brokenPts * 4 : 0) + (targetIsFull ? (hcPts + loosePts) * 6 : -hcPts * 6 - loosePts * 3);
+          } else {
+            score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
+          }
+          if (isStrandedPoint && (!m.targetGharId || gAfterIsFullSafe || handLen <= 2)) score += 65 + hcPts * 4;
         }
 
         if (exposesLoneGharSheap) {
