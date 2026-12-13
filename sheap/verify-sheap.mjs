@@ -274,6 +274,7 @@ function runTests() {
         value: 12,
         cards: [pick('7-clubs'), pick('5-diamonds')],
         ownerTeam: 'A', // Partner's Ghar!
+        builderSeat: 2, // Partner (seat 2) built it!
         isPakka: false,
         hasShamil: false,
       },
@@ -287,9 +288,15 @@ function runTests() {
     nextGharId: 2,
     roundOver: false,
   };
-  const singleQMoves = getLegalMoves(partnerGharState, 0);
-  assert.equal(singleQMoves.some((m) => m.mode === 'shamil'), false, 'Single (last) Q cannot call Shamil');
-  assert.equal(singleQMoves.some((m) => m.mode === 'upar'), false, 'Single (last) Q cannot call Upar (must keep last copy to collect!)');
+  const partnerBuiltSingleQ = getLegalMoves(partnerGharState, 0);
+  assert.equal(partnerBuiltSingleQ.some((m) => m.mode === 'shamil'), false, 'Single Q cannot call Shamil');
+  assert.equal(partnerBuiltSingleQ.some((m) => m.mode === 'upar'), true, 'Single Q CAN Upar onto Partner-built Ghar (builder holds collect duty!)');
+
+  // If seat 0 themselves built it (`builderSeat: 0`), single/last Q MUST NOT allow Upar or Shamil!
+  partnerGharState.ghars[0].builderSeat = 0;
+  const selfBuiltSingleQ = getLegalMoves(partnerGharState, 0);
+  assert.equal(selfBuiltSingleQ.some((m) => m.mode === 'shamil'), false, 'Builder last Q cannot call Shamil');
+  assert.equal(selfBuiltSingleQ.some((m) => m.mode === 'upar'), false, 'Builder last Q cannot call Upar (must keep last copy to collect!)');
 
   partnerGharState.hands[0].push(pick('Q-clubs')); // Now double Q (2 copies)!
   const doubleQMoves = getLegalMoves(partnerGharState, 0);
@@ -865,6 +872,7 @@ function runTests() {
         value: 13,
         cards: [pick('10-diamonds'), pick('8-spades'), pick('K-clubs'), pick('K-diamonds')], // 6 + 8 = 14 pts inside!
         ownerTeam: 'A',
+        builderSeat: 0,
         isPakka: true,
         hasShamil: true,
         shamilSeats: [0],
@@ -881,9 +889,14 @@ function runTests() {
     nextGharId: 2,
     roundOver: false,
   };
-  const partnerDecision = chooseAIMove(partnerLockFullState, 2);
-  assert.notEqual(partnerDecision.type, 'capture', '0-pt Partner must NEVER collect Shamil/Full Team Ghar while K♠ is with teammate!');
-  assert.equal(partnerDecision.handCard.id, '3-clubs');
+  const partnerNonBuilder = chooseAIMove(partnerLockFullState, 2);
+  assert.notEqual(partnerNonBuilder.type, 'capture', '0-pt Partner must NEVER collect Shamil/Full Team Ghar while K♠ is with teammate!');
+  assert.equal(partnerNonBuilder.mode, 'upar', 'Non-builder Partner can Upar their single 0-pt K♥ safely so K♠ holder collects!');
+
+  partnerLockFullState.ghars[0].builderSeat = 2;
+  const partnerBuilder = chooseAIMove(partnerLockFullState, 2);
+  assert.notEqual(partnerBuilder.type, 'capture', '0-pt Partner builder still must NOT collect while K♠ is with teammate!');
+  assert.equal(partnerBuilder.handCard.id, '3-clubs', 'Builder Partner keeps last K♥ and plays 3♣!');
 
   // 4u. Break Opponent's Kacha Ghar (9) with hand card (4) and add/merge directly into existing Team A Ghar (K=13)!
   const mergeKachaOppState = {

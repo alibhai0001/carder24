@@ -485,10 +485,14 @@
         const rankCopiesInGhar = g.cards.filter((c) => c.value === g.value).length;
         const canCallShamil =
           countByValue[g.value] >= 2 && !alreadyShamilByTeam && !gharIsConfirmedFull && rankCopiesInGhar < 3;
+        // Responsible builder (and Opponents) must keep >= 1 copy to collect (`count >= 2`).
+        // Teammate of the builder can Upar even with just 1 copy (`count >= 1`) — collect responsibility is builder's!
+        const mustKeepOneToCollect = g.ownerTeam !== team || g.builderSeat === seat;
+        const canUpar =
+          hc.value === g.value &&
+          (mustKeepOneToCollect ? countByValue[g.value] >= 2 : countByValue[g.value] >= 1);
 
-        // Upar / Shamil with g.value card onto ANY existing Ghar (own/partner OR opponent!):
-        // STRICT RULE: Must hold 2+ copies of g.value so player NEVER wastes their last collecting card!
-        if (hc.value === g.value && countByValue[g.value] >= 2) {
+        if (canUpar) {
           moves.push({
             type: 'add_to_ghar',
             handIndex: hi,
@@ -677,6 +681,7 @@
         value: move.gharValue,
         cards: gharCards,
         ownerTeam: team,
+        builderSeat: seat,
         isPakka: false,
         hasShamil: false,
         shamilSeats: [],
@@ -720,6 +725,7 @@
         if (move.mode === 'upgrade') {
           ghar.value = move.newTargetValue;
           ghar.ownerTeam = team;
+          ghar.builderSeat = seat;
           ghar.hasShamil = false;
           ghar.shamilSeats = [];
           ghar.uparSeats = [];
