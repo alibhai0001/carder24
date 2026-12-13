@@ -855,6 +855,8 @@
 
     const team = teamOf(seat);
     const oppTeam = team === 'A' ? 'B' : 'A';
+    const isDealer = seat === roundState.dealer;
+    const isDealerTeam = team === teamOf(roundState.dealer);
     const ps = roundState.pointSuit;
     const hand = roundState.hands[seat];
     const loose = roundState.poolLoose;
@@ -972,14 +974,17 @@
               // STRICT: Team confirmed Shamil/Full & Partner holds the Number-Suit card (e.g. K♠)!
               // 0-pt holder MUST NOT collect (would strand Partner's Number-Suit card!). Play Upar/other card instead!
               score -= m.isSheap && handLen <= 2 ? 120 : 520 + gp * 10;
-            } else if (hc.suit === ps && !leavesSheapTarget && (handLen <= 6 || !isGharKnownFull)) {
-              score += 95 + gp * 3; // We ARE the Number-Suit card holder & it's safe -> collect cleanly!
+            } else if (isGharKnownFull && !m.isSheap && handLen >= 2 && (isDealerTeam || !(sookiRisk && gp >= 6))) {
+              // Hold Full/Final Ghar until the very end (handLen === 1) — especially Dealer Team to be LAST COLLECTOR!
+              score -= isDealer ? 520 + gp * 10 : isDealerTeam ? 380 + gp * 9 : 220 + gp * 8;
+            } else if (hc.suit === ps && !leavesSheapTarget && !isGharKnownFull && handLen <= 6) {
+              score += 95 + gp * 3; // We ARE the Number-Suit card holder & non-full safe -> collect cleanly!
             } else if (!isGharKnownFull && !leavesSheapTarget && gp >= 6 && !(hcPts === 0 && isPointCardStillOut(g.value))) {
               score += 85 + gp * 3; // Safe moment! Grab exposed Number-Suit Ghar before opponent steals it!
             } else if (hcPts === 0 && isPointCardStillOut(g.value) && handLen > 1 && !m.isSheap) {
               score -= 260 + gp * 6; // Leave collection for Partner holding Number-Suit card!
             } else if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
-              score -= isGharKnownFull ? 180 + gp * 8 : 95;
+              score -= 95;
             }
           } else {
             // Opponent's Ghar! Eat it whenever safe or for Sheap/Sooki!
@@ -1013,6 +1018,9 @@
         }
         if (isStrandedPoint) {
           score += 75 + hcPts * 5; // Rescue dead point card by turning it into a Ghar!
+        }
+        if (isDealerTeam && handLen <= 6 && outsideTarget <= 1) {
+          score += outsideTarget === 0 ? 35 : 20; // Dealer Team builds safe Last-Collector endgame anchor!
         }
         if (m.isUpar) score += outsideTarget === 0 || poolPts < 4 ? 26 : -20;
         if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(roundState)) {

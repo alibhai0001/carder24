@@ -982,6 +982,52 @@ function runTests() {
   applyMove(noRepeatShamilState, 0, uparConfirmMove);
   assert.equal(noRepeatShamilState.ghars[0].confirmedFull, true, 'Upar after Shamil confirms Ghar FULL');
 
+  // 4w. Dealer Last-Collector strategy: holding Full Ghar collector (K♠) + 4♣ at handLen===2 throws 4♣ NOW
+  // so Dealer keeps K♠ for the 48th (very last) play and becomes Last Collector to sweep the whole pool!
+  const dealerLastState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-spades'), pick('4-clubs')], // Dealer holds 2 cards!
+      1: [],
+      2: [pick('2-diamonds')],
+      3: [pick('6-hearts')],
+    },
+    poolLoose: [pick('7-clubs'), pick('9-diamonds')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('10-diamonds'), pick('3-clubs'), pick('K-clubs'), pick('K-hearts')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: true,
+        shamilSeats: [2],
+        uparSeats: [0],
+        confirmedFull: true,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [pick('K-diamonds')] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: 'B',
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const dealerChoice = chooseAIMove(dealerLastState, 0);
+  assert.notEqual(dealerChoice.type, 'capture', 'Dealer with 2 cards left must hold Full Ghar collector for final sweep!');
+  assert.equal(dealerChoice.handCard.id, '4-clubs', 'Dealer plays 4♣ (Chadha into Full K Ghar) and saves K♠ for card #48!');
+
+  dealerLastState.poolLoose = [pick('7-clubs'), pick('8-diamonds')]; // No Chadha available -> throws 4♣!
+  const dealerThrowChoice = chooseAIMove(dealerLastState, 0);
+  assert.equal(dealerThrowChoice.type, 'throw', 'Without Chadha, Dealer still throws 4♣ to save Full K Ghar collector for last turn!');
+  assert.equal(dealerThrowChoice.handCard.id, '4-clubs');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
@@ -1030,6 +1076,13 @@ function runTests() {
   assert.ok(inlineScript.includes('summaryPeesaBanner'), 'Must show exact Peesa status at round end');
   assert.ok(inlineScript.includes('poolBidPill'), 'Must display requested Ghar at step 1');
   assert.ok(inlineScript.includes('lastCollectCards'), 'Must display played card + collected Ghar/cards');
+  assert.ok(inlineScript.includes('previewMoveOnPool'), 'Must preview move effect on pool on hover/drag');
+  assert.ok(inlineScript.includes('collect-stack'), 'Must show compact overlapped stack of <=4 cards');
+  assert.ok(
+    html.indexOf('id="human-actions"') > html.indexOf('id="pool-zone"') &&
+      html.indexOf('id="human-actions"') < html.indexOf('id="pool-contents"'),
+    'Options must render inside pool-zone directly above pool-contents'
+  );
   assert.ok(inlineScript.includes('animateDealerRemainingDeal'), 'Must visually animate dealer dealing cards');
   assert.ok(inlineScript.includes('isGharPakka'), 'Must enforce exact Kacha vs Pakka sum check');
   assert.ok(inlineScript.includes('sortHand'), 'Must keep player hand sorted ascending');
