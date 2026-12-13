@@ -123,10 +123,11 @@
   }
 
   /**
-   * Given loose pool cards and target value `T`, finds the disjoint collection of subsets
-   * summing to `T` that captures the most cards (preferring higher point value).
+   * Given loose pool cards and target value `T`, finds ALL maximal disjoint collections of
+   * subsets summing to `T` (so NO subset summing to `T` remains in the leftover loose pool),
+   * sorted by highest point value then card count.
    */
-  function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+  function findMaximalDisjointCapturePartitions(loosePool, target, pointSuit) {
     const subsets = findSubsetsSummingTo(loosePool, target);
     if (subsets.length === 0) return [];
 
@@ -145,18 +146,29 @@
     }
     const items = [...maskMap.values()];
 
-    let bestMask = 0;
-    let bestScore = -1;
-    let bestIndices = [];
+    const maximalByMask = new Map();
 
     function search(i, usedMask, accIndices, accCount, accPts) {
-      const score = accPts * 100 + accCount;
-      if (score > bestScore && accCount > 0) {
-        bestScore = score;
-        bestMask = usedMask;
-        bestIndices = [...accIndices];
+      // Check if ANY item can still be added without overlap
+      let canExtend = false;
+      for (let k = 0; k < items.length; k++) {
+        if ((usedMask & items[k].mask) === 0) {
+          canExtend = true;
+          break;
+        }
       }
+      if (!canExtend) {
+        if (usedMask !== 0 && !maximalByMask.has(usedMask)) {
+          maximalByMask.set(usedMask, {
+            indices: [...accIndices].sort((a, b) => a - b),
+            score: accPts * 100 + accCount,
+          });
+        }
+        return;
+      }
+
       for (let k = i; k < items.length; k++) {
+        if (maximalByMask.size >= 32) return;
         if ((usedMask & items[k].mask) === 0) {
           search(
             k + 1,
@@ -170,7 +182,17 @@
     }
 
     search(0, 0, [], 0, 0);
-    return bestIndices.sort((a, b) => a - b);
+    return [...maximalByMask.values()]
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.indices);
+  }
+
+  /**
+   * Returns the single highest-scoring maximal disjoint capture partition for `target`.
+   */
+  function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+    const all = findMaximalDisjointCapturePartitions(loosePool, target, pointSuit);
+    return all.length > 0 ? all[0] : [];
   }
 
   const SUIT_ORDER = { spades: 0, hearts: 1, diamonds: 2, clubs: 3 };
@@ -316,8 +338,8 @@
       if (isOpening) {
         // Opening turn: bidder must try to make or collect bidVal, else throw bidVal card
         if (hc.value === bidVal) {
-          const looseCap = findBestDisjointCapturePartition(loose, bidVal, pointSuit);
-          if (looseCap.length > 0) {
+          const looseParts = findMaximalDisjointCapturePartitions(loose, bidVal, pointSuit);
+          for (const looseCap of looseParts) {
             const isSheap =
               looseCap.length === loose.length && ghars.length === 0 && !isLastTurn(roundState);
             moves.push({
@@ -328,19 +350,19 @@
               capturedGharIds: [],
               isSheap,
             });
+            // If player holds 2+ of bidVal AND loose cards sum to bidVal, can also Upar/Build Ghar
+            if (countByValue[bidVal] >= 2) {
+              moves.push({
+                type: 'build_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharValue: bidVal,
+                usedLooseIndices: looseCap,
+                isUpar: true,
+              });
+            }
           }
-          // If player holds 2+ of bidVal AND loose cards sum to bidVal, can also Upar/Build Ghar
-          if (countByValue[bidVal] >= 2 && looseCap.length > 0) {
-            moves.push({
-              type: 'build_ghar',
-              handIndex: hi,
-              handCard: hc,
-              gharValue: bidVal,
-              usedLooseIndices: looseCap,
-              isUpar: true,
-            });
-          }
-          if (looseCap.length === 0) {
+          if (looseParts.length === 0) {
             moves.push({
               type: 'throw',
               handIndex: hi,
@@ -373,32 +395,45 @@
 
       // NORMAL TURNS
       // 1. Capture matching loose cards and/or matching Ghars
-      const looseCap = findBestDisjointCapturePartition(loose, hc.value, pointSuit);
+      // Show ALL maximal loose combinations; never allow Ghar-only capture if loose cards can form hc.value!
+      const looseParts = findMaximalDisjointCapturePartitions(loose, hc.value, pointSuit);
       const matchingGhars = ghars.filter((g) => g.value === hc.value);
 
-      if (looseCap.length > 0 || matchingGhars.length > 0) {
-        // Primary capture: collect all matching loose + all matching Ghars
+      if (looseParts.length > 0 || matchingGhars.length > 0) {
         const gIds = matchingGhars.map((g) => g.id);
-        const clearsTable =
-          looseCap.length === loose.length && gIds.length === ghars.length;
-        moves.push({
-          type: 'capture',
-          handIndex: hi,
-          handCard: hc,
-          capturedLooseIndices: looseCap,
-          capturedGharIds: gIds,
-          isSheap: clearsTable && !isLastTurn(roundState),
-        });
-
-        // If there's both looseCap and a Full Partner Ghar of same value, allow capturing ONLY loose
-        if (looseCap.length > 0 && matchingGhars.some((g) => g.ownerTeam === team)) {
+        if (looseParts.length > 0) {
+          for (const looseCap of looseParts) {
+            const clearsTable =
+              looseCap.length === loose.length && gIds.length === ghars.length;
+            moves.push({
+              type: 'capture',
+              handIndex: hi,
+              handCard: hc,
+              capturedLooseIndices: looseCap,
+              capturedGharIds: gIds,
+              isSheap: clearsTable && !isLastTurn(roundState),
+            });
+            // If Partner's Ghar is present alongside combinable loose cards, allow collecting loose only
+            if (matchingGhars.some((g) => g.ownerTeam === team)) {
+              moves.push({
+                type: 'capture',
+                handIndex: hi,
+                handCard: hc,
+                capturedLooseIndices: looseCap,
+                capturedGharIds: [],
+                isSheap: false,
+              });
+            }
+          }
+        } else {
+          const clearsTable = loose.length === 0 && gIds.length === ghars.length;
           moves.push({
             type: 'capture',
             handIndex: hi,
             handCard: hc,
-            capturedLooseIndices: looseCap,
-            capturedGharIds: [],
-            isSheap: false,
+            capturedLooseIndices: [],
+            capturedGharIds: gIds,
+            isSheap: clearsTable && !isLastTurn(roundState),
           });
         }
       }
@@ -408,15 +443,17 @@
         for (let target = 9; target <= 13; target++) {
           const copiesOfTarget = countByValue[target] || 0;
           if (hc.value === target) {
-            if (copiesOfTarget >= 2 && looseCap.length > 0 && !ghars.some((g) => g.value === target)) {
-              moves.push({
-                type: 'build_ghar',
-                handIndex: hi,
-                handCard: hc,
-                gharValue: target,
-                usedLooseIndices: looseCap,
-                isUpar: true,
-              });
+            if (copiesOfTarget >= 2 && looseParts.length > 0 && !ghars.some((g) => g.value === target)) {
+              for (const looseCap of looseParts) {
+                moves.push({
+                  type: 'build_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharValue: target,
+                  usedLooseIndices: looseCap,
+                  isUpar: true,
+                });
+              }
             }
           } else if (copiesOfTarget >= 1 && !ghars.some((g) => g.value === target)) {
             const needed = target - hc.value;
@@ -444,9 +481,8 @@
       // 3. Add to an existing Ghar (Upar, Shamil, Toda, or Upgrade Kacha Ghar)
       for (const g of ghars) {
         // Upar / Shamil with g.value card onto an existing Ghar:
-        // - Partner's Ghar: 1 copy allows Upar; 2+ copies (double) allows Shamil (Full Ghar) OR Upar!
-        // - Opponent's Ghar: requires 2+ copies for Upar.
-        if (hc.value === g.value) {
+        // STRICT RULE: Must hold 2+ copies of g.value so player NEVER wastes their last collecting card!
+        if (hc.value === g.value && countByValue[g.value] >= 2) {
           if (g.ownerTeam === team) {
             moves.push({
               type: 'add_to_ghar',
@@ -457,18 +493,16 @@
               mode: 'upar',
               newTargetValue: g.value,
             });
-            if (countByValue[g.value] >= 2) {
-              moves.push({
-                type: 'add_to_ghar',
-                handIndex: hi,
-                handCard: hc,
-                gharId: g.id,
-                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
-                mode: 'shamil',
-                newTargetValue: g.value,
-              });
-            }
-          } else if (countByValue[g.value] >= 2) {
+            moves.push({
+              type: 'add_to_ghar',
+              handIndex: hi,
+              handCard: hc,
+              gharId: g.id,
+              usedLooseIndices: absorbMatchingLoose(loose, [], g.value, pointSuit),
+              mode: 'shamil',
+              newTargetValue: g.value,
+            });
+          } else {
             moves.push({
               type: 'add_to_ghar',
               handIndex: hi,
@@ -559,7 +593,7 @@
       }
 
       // 4. Throw (Discard) — forbidden if hc can capture loose cards or matches any active Ghar!
-      if (looseCap.length === 0 && matchingGhars.length === 0) {
+      if (looseParts.length === 0 && matchingGhars.length === 0) {
         moves.push({
           type: 'throw',
           handIndex: hi,
@@ -959,8 +993,8 @@
         if (m.mode === 'shamil') {
           score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
         } else if (m.mode === 'upar') {
-          if (hc.suit === ps && countByValue[g.value] === 1) {
-            score -= 160; // Keep your Number-Suit card to collect, don't burn it on Upar!
+          if (hc.suit === ps) {
+            score -= 110; // Keep your Number-Suit card to collect, use 0-pt card for Upar!
           } else {
             score += 88 + (hcPts === 0 ? 25 : 0);
             if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.length > 0 && !g.confirmedFull) {
@@ -1082,6 +1116,7 @@
     isSpecialTen,
     sumPoints,
     findSubsetsSummingTo,
+    findMaximalDisjointCapturePartitions,
     findBestDisjointCapturePartition,
     drawForFirstDealer,
     prepareRoundDeal,

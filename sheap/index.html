@@ -929,7 +929,7 @@
         return results;
       }
 
-      function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+      function findMaximalDisjointCapturePartitions(loosePool, target, pointSuit) {
         const subsets = findSubsetsSummingTo(loosePool, target);
         if (subsets.length === 0) return [];
         const maskMap = new Map();
@@ -945,15 +945,26 @@
           }
         }
         const items = [...maskMap.values()];
-        let bestScore = -1;
-        let bestIndices = [];
+        const maximalByMask = new Map();
         function search(i, usedMask, accIndices, accCount, accPts) {
-          const score = accPts * 100 + accCount;
-          if (score > bestScore && accCount > 0) {
-            bestScore = score;
-            bestIndices = [...accIndices];
+          let canExtend = false;
+          for (let k = 0; k < items.length; k++) {
+            if ((usedMask & items[k].mask) === 0) {
+              canExtend = true;
+              break;
+            }
+          }
+          if (!canExtend) {
+            if (usedMask !== 0 && !maximalByMask.has(usedMask)) {
+              maximalByMask.set(usedMask, {
+                indices: [...accIndices].sort((a, b) => a - b),
+                score: accPts * 100 + accCount,
+              });
+            }
+            return;
           }
           for (let k = i; k < items.length; k++) {
+            if (maximalByMask.size >= 32) return;
             if ((usedMask & items[k].mask) === 0) {
               search(
                 k + 1,
@@ -966,7 +977,14 @@
           }
         }
         search(0, 0, [], 0, 0);
-        return bestIndices.sort((a, b) => a - b);
+        return [...maximalByMask.values()]
+          .sort((a, b) => b.score - a.score)
+          .map((x) => x.indices);
+      }
+
+      function findBestDisjointCapturePartition(loosePool, target, pointSuit) {
+        const all = findMaximalDisjointCapturePartitions(loosePool, target, pointSuit);
+        return all.length > 0 ? all[0] : [];
       }
 
       function absorbMatchingLoose(loose, baseIndices, target, pointSuit) {
@@ -1006,8 +1024,8 @@
 
           if (isOpening) {
             if (hc.value === bidVal) {
-              const looseCap = findBestDisjointCapturePartition(loose, bidVal, ps);
-              if (looseCap.length > 0) {
+              const looseParts = findMaximalDisjointCapturePartitions(loose, bidVal, ps);
+              for (const looseCap of looseParts) {
                 moves.push({
                   type: 'capture',
                   handIndex: hi,
@@ -1016,18 +1034,18 @@
                   capturedGharIds: [],
                   isSheap: looseCap.length === loose.length && ghars.length === 0 && !isLastTurn(rs),
                 });
+                if (countByValue[bidVal] >= 2) {
+                  moves.push({
+                    type: 'build_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharValue: bidVal,
+                    usedLooseIndices: looseCap,
+                    isUpar: true,
+                  });
+                }
               }
-              if (countByValue[bidVal] >= 2 && looseCap.length > 0) {
-                moves.push({
-                  type: 'build_ghar',
-                  handIndex: hi,
-                  handCard: hc,
-                  gharValue: bidVal,
-                  usedLooseIndices: looseCap,
-                  isUpar: true,
-                });
-              }
-              if (looseCap.length === 0) {
+              if (looseParts.length === 0) {
                 moves.push({ type: 'throw', handIndex: hi, handCard: hc });
               }
             } else {
@@ -1053,28 +1071,42 @@
             continue;
           }
 
-          const looseCap = findBestDisjointCapturePartition(loose, hc.value, ps);
+          const looseParts = findMaximalDisjointCapturePartitions(loose, hc.value, ps);
           const matchingGhars = ghars.filter((g) => g.value === hc.value);
 
-          if (looseCap.length > 0 || matchingGhars.length > 0) {
+          if (looseParts.length > 0 || matchingGhars.length > 0) {
             const gIds = matchingGhars.map((g) => g.id);
-            const clears = looseCap.length === loose.length && gIds.length === ghars.length;
-            moves.push({
-              type: 'capture',
-              handIndex: hi,
-              handCard: hc,
-              capturedLooseIndices: looseCap,
-              capturedGharIds: gIds,
-              isSheap: clears && !isLastTurn(rs),
-            });
-            if (looseCap.length > 0 && matchingGhars.some((g) => g.ownerTeam === team)) {
+            if (looseParts.length > 0) {
+              for (const looseCap of looseParts) {
+                const clears = looseCap.length === loose.length && gIds.length === ghars.length;
+                moves.push({
+                  type: 'capture',
+                  handIndex: hi,
+                  handCard: hc,
+                  capturedLooseIndices: looseCap,
+                  capturedGharIds: gIds,
+                  isSheap: clears && !isLastTurn(rs),
+                });
+                if (matchingGhars.some((g) => g.ownerTeam === team)) {
+                  moves.push({
+                    type: 'capture',
+                    handIndex: hi,
+                    handCard: hc,
+                    capturedLooseIndices: looseCap,
+                    capturedGharIds: [],
+                    isSheap: false,
+                  });
+                }
+              }
+            } else {
+              const clears = loose.length === 0 && gIds.length === ghars.length;
               moves.push({
                 type: 'capture',
                 handIndex: hi,
                 handCard: hc,
-                capturedLooseIndices: looseCap,
-                capturedGharIds: [],
-                isSheap: false,
+                capturedLooseIndices: [],
+                capturedGharIds: gIds,
+                isSheap: clears && !isLastTurn(rs),
               });
             }
           }
@@ -1083,15 +1115,17 @@
             for (let target = 9; target <= 13; target++) {
               const copies = countByValue[target] || 0;
               if (hc.value === target) {
-                if (copies >= 2 && looseCap.length > 0 && !ghars.some((g) => g.value === target)) {
-                  moves.push({
-                    type: 'build_ghar',
-                    handIndex: hi,
-                    handCard: hc,
-                    gharValue: target,
-                    usedLooseIndices: looseCap,
-                    isUpar: true,
-                  });
+                if (copies >= 2 && looseParts.length > 0 && !ghars.some((g) => g.value === target)) {
+                  for (const looseCap of looseParts) {
+                    moves.push({
+                      type: 'build_ghar',
+                      handIndex: hi,
+                      handCard: hc,
+                      gharValue: target,
+                      usedLooseIndices: looseCap,
+                      isUpar: true,
+                    });
+                  }
                 }
               } else if (copies >= 1 && !ghars.some((g) => g.value === target)) {
                 const needed = target - hc.value;
@@ -1117,7 +1151,7 @@
           }
 
           for (const g of ghars) {
-            if (hc.value === g.value) {
+            if (hc.value === g.value && countByValue[g.value] >= 2) {
               if (g.ownerTeam === team) {
                 moves.push({
                   type: 'add_to_ghar',
@@ -1128,18 +1162,16 @@
                   mode: 'upar',
                   newTargetValue: g.value,
                 });
-                if (countByValue[g.value] >= 2) {
-                  moves.push({
-                    type: 'add_to_ghar',
-                    handIndex: hi,
-                    handCard: hc,
-                    gharId: g.id,
-                    usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                    mode: 'shamil',
-                    newTargetValue: g.value,
-                  });
-                }
-              } else if (countByValue[g.value] >= 2) {
+                moves.push({
+                  type: 'add_to_ghar',
+                  handIndex: hi,
+                  handCard: hc,
+                  gharId: g.id,
+                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                  mode: 'shamil',
+                  newTargetValue: g.value,
+                });
+              } else {
                 moves.push({
                   type: 'add_to_ghar',
                   handIndex: hi,
@@ -1223,7 +1255,7 @@
             }
           }
 
-          if (looseCap.length === 0 && matchingGhars.length === 0) {
+          if (looseParts.length === 0 && matchingGhars.length === 0) {
             moves.push({ type: 'throw', handIndex: hi, handCard: hc });
           }
         }
@@ -1541,8 +1573,8 @@
             if (m.mode === 'shamil') {
               score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
             } else if (m.mode === 'upar') {
-              if (hc.suit === ps && countByValue[g.value] === 1) {
-                score -= 160;
+              if (hc.suit === ps) {
+                score -= 110;
               } else {
                 score += 88 + (hcPts === 0 ? 25 : 0);
                 if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.length > 0 && !g.confirmedFull) {

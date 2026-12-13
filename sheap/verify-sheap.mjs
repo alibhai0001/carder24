@@ -8,6 +8,7 @@ const {
   createDeck,
   sumPoints,
   getCardPoints,
+  findSubsetsSummingTo,
   drawForFirstDealer,
   prepareRoundDeal,
   getLegalMoves,
@@ -287,12 +288,13 @@ function runTests() {
     roundOver: false,
   };
   const singleQMoves = getLegalMoves(partnerGharState, 0);
-  assert.equal(singleQMoves.some((m) => m.mode === 'shamil'), false, 'Single Q cannot call Shamil');
-  assert.equal(singleQMoves.some((m) => m.mode === 'upar'), true, 'Single Q can still Upar on Partner Ghar');
+  assert.equal(singleQMoves.some((m) => m.mode === 'shamil'), false, 'Single (last) Q cannot call Shamil');
+  assert.equal(singleQMoves.some((m) => m.mode === 'upar'), false, 'Single (last) Q cannot call Upar (must keep last copy to collect!)');
 
   partnerGharState.hands[0].push(pick('Q-clubs')); // Now double Q (2 copies)!
   const doubleQMoves = getLegalMoves(partnerGharState, 0);
   assert.equal(doubleQMoves.some((m) => m.mode === 'shamil'), true, 'Double Q must unlock Shamil');
+  assert.equal(doubleQMoves.some((m) => m.mode === 'upar'), true, 'Double Q must unlock Upar');
 
   // 4f. Verify post-Sheap lone 9 on pool: AI picks 0-pt 6♥ (9+6=15 > 13) over 4♦ (9+4=13) or 12-pt Q♠
   const loneNineState = {
@@ -617,6 +619,58 @@ function runTests() {
   const safeMultiThrow = chooseAIMove(multiTrapState, 0);
   assert.equal(safeMultiThrow.type, 'throw');
   assert.equal(safeMultiThrow.handCard.id, 'K-hearts', 'Must avoid throwing 4♥ which creates 3+5+4=12 (Q) Sheap for opponent');
+
+  // 4o. Ghar collect must include ALL maximal loose combinations (and NEVER Ghar-only when combinable loose cards exist)
+  const gharComboState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-spades')],
+      1: [pick('2-clubs')],
+      2: [pick('3-hearts')],
+      3: [pick('9-diamonds')],
+    },
+    poolLoose: [pick('2-hearts'), pick('5-diamonds'), pick('6-clubs'), pick('7-hearts')], // {2,5,6}=13 OR {6,7}=13!
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('9-clubs'), pick('4-hearts')],
+        ownerTeam: 'B',
+        isPakka: false,
+        hasShamil: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const gharCaptures = getLegalMoves(gharComboState, 0).filter(
+    (m) => m.type === 'capture' && m.capturedGharIds.includes(1)
+  );
+  assert.equal(gharCaptures.length, 2, 'Must show BOTH maximal combinations: {2,5,6} and {6,7}');
+  assert.equal(
+    gharCaptures.some((m) => m.capturedLooseIndices.length === 0),
+    false,
+    'Must NEVER offer Ghar-only capture while pool has cards summing to 13'
+  );
+  for (const capMove of gharCaptures) {
+    const capSet = new Set(capMove.capturedLooseIndices);
+    const remaining = gharComboState.poolLoose.filter((_, i) => !capSet.has(i));
+    assert.equal(
+      findSubsetsSummingTo(remaining, 13).length,
+      0,
+      'After collecting Ghar with a valid combination, NO remaining subset summing to 13 may exist in pool'
+    );
+  }
 
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
