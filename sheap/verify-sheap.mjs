@@ -1077,6 +1077,9 @@ function runTests() {
   assert.ok(inlineScript.includes('poolBidPill'), 'Must display requested Ghar at step 1');
   assert.ok(inlineScript.includes('lastCollectCards'), 'Must display played card + collected Ghar/cards');
   assert.ok(inlineScript.includes('previewMoveOnPool'), 'Must preview move effect on pool on hover/drag');
+  assert.ok(inlineScript.includes('renderPoolCards'), 'Must render live pool displacement preview');
+  assert.ok(html.includes('preview-moved-card') && html.includes('preview-moved-ghar'), 'Must animate card displacement on hover');
+  assert.ok(html.includes('pool-contents.dense'), 'Must auto-compact dense pool with zero scroll');
   assert.ok(inlineScript.includes('collect-stack'), 'Must show compact overlapped stack of <=4 cards');
   assert.ok(
     html.indexOf('id="human-actions"') > html.indexOf('id="pool-zone"') &&

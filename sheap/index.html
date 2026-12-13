@@ -298,6 +298,7 @@
     /* Center Pool */
     .pool-zone {
       grid-area: pool;
+      position: relative;
       width: 100%;
       height: 100%;
       min-height: 0;
@@ -305,11 +306,12 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 999px;
+      gap: 4px;
+      padding: 6px 14px;
+      border-radius: 160px / 999px;
       background: rgba(5, 30, 17, 0.36);
       border: 1px dashed rgba(245, 196, 81, 0.28);
+      overflow: hidden;
     }
 
     .pool-banner {
@@ -361,14 +363,20 @@
     .pool-contents {
       flex: 1;
       width: 100%;
+      min-height: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      overflow-y: auto;
-      padding: 2px 6px;
+      overflow: hidden;
+      padding: 2px 4px;
     }
+    .pool-contents.dense { gap: 6px; }
+    .pool-contents.dense .play-card { width: 42px; height: 60px; padding: 3px; }
+    .pool-contents.dense .ghar-cards-row .play-card + .play-card { margin-top: -45px; }
+    .pool-contents.dense .card-corner { font-size: 0.7rem; }
+    .pool-contents.dense .card-mid { font-size: 1.08rem; }
 
     .ghar-box {
       background: rgba(0, 0, 0, 0.36);
@@ -466,16 +474,30 @@
       line-height: 1;
     }
 
-    /* Drop-Option Zones (above pool cards — hover or drag-onto for live preview!) */
+    /* Drop-Option Overlay (floats directly over upper pool cards — zero layout push!) */
     .human-actions {
+      position: absolute;
+      top: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94%, 560px);
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
       flex-wrap: wrap;
-      min-height: 28px;
-      max-width: 100%;
-      z-index: 6;
+      padding: 5px 8px;
+      border-radius: 14px;
+      background: rgba(4, 24, 14, 0.9);
+      border: 1px solid rgba(245, 196, 81, 0.45);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(4px);
+      z-index: 14;
+      pointer-events: auto;
+    }
+    .human-actions:empty,
+    .human-actions.hidden {
+      display: none;
     }
     .collect-stack {
       display: inline-flex;
@@ -501,23 +523,34 @@
       font-size: 0.68rem;
       font-weight: 700;
     }
-    .play-card.preview-capture,
-    .ghar-box.preview-capture {
-      transform: translateY(-4px) scale(1.06);
-      box-shadow: 0 0 0 2.5px #f5c451, 0 0 18px rgba(245, 196, 81, 0.72) !important;
+    @keyframes previewSlideIn {
+      0% { transform: translateY(18px) scale(0.86); opacity: 0.35; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
     }
-    .play-card.preview-add,
-    .ghar-box.preview-add {
-      transform: translateY(-4px) scale(1.05);
+    @keyframes previewLiftOut {
+      0% { transform: translateY(0) scale(0.95); opacity: 0.55; }
+      100% { transform: translateY(-6px) scale(1.03); opacity: 1; }
+    }
+    .play-card.preview-moved-card {
+      animation: previewSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      box-shadow: 0 0 0 2.5px #34d399, 0 0 16px rgba(52, 211, 153, 0.72) !important;
+    }
+    .ghar-box.preview-moved-ghar {
+      animation: previewSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       box-shadow: 0 0 0 2.5px #34d399, 0 0 18px rgba(52, 211, 153, 0.65) !important;
     }
-    .ghar-box.preview-break {
-      transform: translateY(-4px) scale(1.05);
-      box-shadow: 0 0 0 2.5px #fb7185, 0 0 18px rgba(251, 113, 133, 0.7) !important;
-    }
-    .pool-contents.preview-throw {
-      box-shadow: inset 0 0 0 2px rgba(245, 196, 81, 0.55);
-      border-radius: 18px;
+    .preview-collect-tray {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 12px;
+      background: rgba(245, 196, 81, 0.16);
+      border: 1.5px dashed #f5c451;
+      color: var(--gold);
+      font-size: 0.72rem;
+      font-weight: 800;
+      animation: previewLiftOut 0.22s ease forwards;
     }
 
     .drop-option {
@@ -691,12 +724,14 @@
         padding: 3px 10px;
         gap: 3px;
       }
-      .pool-zone { padding: 4px 12px; gap: 3px; }
-      .pool-banner { font-size: 0.7rem; gap: 1px; }
-      .pool-last-txt { font-size: 0.64rem; }
+      .pool-zone { padding: 3px 10px; gap: 2px; border-radius: 100px / 999px; }
+      .pool-banner { font-size: 0.68rem; gap: 1px; }
+      .pool-last-txt { font-size: 0.62rem; }
       .play-card { width: 38px; height: 54px; padding: 2px 3px; }
+      .pool-contents.dense .play-card { width: 32px; height: 46px; padding: 2px; }
+      .pool-contents.dense .ghar-cards-row .play-card + .play-card { margin-top: -36px; }
       .ghar-box { padding: 3px 6px; gap: 2px; border-radius: 10px; }
-      .ghar-label { font-size: 0.6rem; }
+      .ghar-label { font-size: 0.58rem; }
       .ghar-cards-row .play-card + .play-card { margin-top: -42px; }
       .ghar-buried-cap { width: 36px; height: 7px; }
       .card-corner { font-size: 0.64rem; width: 14px; }
@@ -706,8 +741,8 @@
       .human-hand .play-card { width: 48px; height: 68px; }
       .seat-meta { font-size: 0.6rem; padding: 1px 6px; gap: 4px; }
       .mini-back { width: 13px; height: 19px; }
-      .human-actions { min-height: 22px; gap: 4px; }
-      .drop-option { padding: 3px 8px; font-size: 0.64rem; }
+      .human-actions { top: 24px; padding: 3px 6px; gap: 4px; border-radius: 10px; }
+      .drop-option { padding: 2px 7px; font-size: 0.62rem; }
       .summary-cards-wrap { grid-template-columns: 1fr; }
     }
 
@@ -1955,60 +1990,160 @@
       // Hold-and-drag-through state for Human card play
       let dragState = null;
 
+      function renderPoolCards(gharsList, looseList, poolOpen, collectPreview = null) {
+        el.poolContents.innerHTML = '';
+        el.poolContents.classList.toggle('dense', looseList.length + gharsList.length >= 6);
+
+        for (const g of gharsList) {
+          const pakka = isGharPakka(g);
+          const rankCountInG = g.cards.filter((c) => c.value === g.value).length;
+          const isVisiblyFull = Boolean(g.confirmedFull || rankCountInG >= 3);
+          const gBox = document.createElement('div');
+          gBox.className = `ghar-box ${g.ownerTeam === 'A' ? 'team-a-border' : 'team-b-border'}${
+            g._isPreviewMoved ? ' preview-moved-ghar' : ''
+          }`;
+          gBox.dataset.gharId = String(g.id);
+          const lbl = document.createElement('div');
+          lbl.className = 'ghar-label';
+          lbl.textContent = `${g._isPreviewNew ? '✨ NEW ' : ''}🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam} • ${
+            pakka ? (isVisiblyFull ? 'FULL (CONFIRMED)' : (g.hasShamil ? 'SHAMIL' : 'PAKKA')) : 'KACHA'
+          }`;
+          const row = document.createElement('div');
+          row.className = 'ghar-cards-row';
+          if (g.cards.length > 4) {
+            const buried = document.createElement('div');
+            buried.className = 'ghar-buried-cap';
+            buried.title = 'Older cards hidden underneath';
+            row.appendChild(buried);
+          }
+          const visibleCards = g.cards.slice(-4);
+          visibleCards.forEach((c) => {
+            const cardNode = renderCardEl(c, false);
+            if (c._isPreviewMovedCard) cardNode.classList.add('preview-moved-card');
+            row.appendChild(cardNode);
+          });
+          gBox.append(lbl, row);
+          el.poolContents.appendChild(gBox);
+        }
+
+        if (looseList.length > 0) {
+          const looseRow = document.createElement('div');
+          looseRow.className = 'loose-row';
+          looseList.forEach((c, looseIdx) => {
+            const cEl = renderCardEl(c, !poolOpen);
+            cEl.dataset.looseIdx = String(looseIdx);
+            if (c._isPreviewMovedCard) cEl.classList.add('preview-moved-card');
+            looseRow.appendChild(cEl);
+          });
+          el.poolContents.appendChild(looseRow);
+        } else if (gharsList.length === 0 && !collectPreview) {
+          el.poolContents.innerHTML = '<span style="color:var(--text-muted); font-size:0.82rem;">Table is empty</span>';
+        }
+
+        if (collectPreview) {
+          const tray = document.createElement('div');
+          tray.className = 'preview-collect-tray';
+          tray.textContent = collectPreview;
+          el.poolContents.appendChild(tray);
+        }
+      }
+
       function clearPoolPreview() {
-        document.querySelectorAll('.preview-capture, .preview-add, .preview-break').forEach((n) => {
-          n.classList.remove('preview-capture', 'preview-add', 'preview-break');
-        });
-        el.poolContents.classList.remove('preview-throw');
         if (el.poolPreviewNote) {
           el.poolPreviewNote.textContent = '';
           el.poolPreviewNote.classList.add('hidden');
         }
+        if (match.rs) {
+          renderPoolCards(match.rs.ghars, match.rs.poolLoose, match.rs.poolOpen, null);
+        }
       }
 
       function previewMoveOnPool(m) {
-        clearPoolPreview();
         if (!m || !match.rs) return;
         const rs = match.rs;
-        const hc = m.handCard;
+        const hc = { ...m.handCard, _isPreviewMovedCard: true };
         const hcLbl = `${hc.rank}${hc.symbol}`;
 
-        const markLoose = (idxs, cls) => {
-          for (const li of idxs || []) {
-            const node = el.poolContents.querySelector(`[data-loose-idx="${li}"]`);
-            if (node) node.classList.add(cls);
-          }
-        };
-        const markGhar = (gid, cls) => {
-          const node = el.poolContents.querySelector(`[data-ghar-id="${gid}"]`);
-          if (node) node.classList.add(cls);
-        };
+        const simGhars = rs.ghars.map((g) => ({ ...g, cards: [...g.cards] }));
+        let simLoose = rs.poolLoose.map((c) => ({ ...c }));
+        let collectTray = null;
 
         if (m.type === 'capture') {
-          markLoose(m.capturedLooseIndices, 'preview-capture');
-          for (const gid of m.capturedGharIds || []) markGhar(gid, 'preview-capture');
-          const remLooseCount = rs.poolLoose.length - m.capturedLooseIndices.length;
-          const remGharCount = rs.ghars.length - m.capturedGharIds.length;
-          const remItems = remLooseCount + remGharCount;
+          const capLooseSet = new Set(m.capturedLooseIndices || []);
+          const capGharSet = new Set(m.capturedGharIds || []);
+          const capCards = [];
+          simLoose = simLoose.filter((c, i) => {
+            if (capLooseSet.has(i)) { capCards.push(`${c.rank}${c.symbol}`); return false; }
+            return true;
+          });
+          const keptGhars = [];
+          for (const g of simGhars) {
+            if (capGharSet.has(g.id)) capCards.push(`${rankLabel(g.value)} Ghar`);
+            else keptGhars.push(g);
+          }
+          collectTray = m.isSheap
+            ? `⚡ ${hcLbl} sweeps ${capCards.join(' + ')} (+50 SHEAP!)`
+            : `✓ ${hcLbl} ➔ You take: ${capCards.join(' + ')}`;
+          renderPoolCards(keptGhars, simLoose, rs.poolOpen, collectTray);
           el.poolPreviewNote.textContent = m.isSheap
-            ? `⚡ Preview: ${hcLbl} clears the ENTIRE pool (+50 SHEAP!)`
-            : `✓ Preview: ${hcLbl} collects highlighted items (${remItems === 0 ? 'clears pool' : `leaves ${remItems}`})`;
+            ? `⚡ Preview: ${hcLbl} clears pool (+50 SHEAP!)`
+            : `✓ Preview: ${hcLbl} collects (${keptGhars.length + simLoose.length} left in pool)`;
         } else if (m.type === 'build_ghar') {
-          markLoose(m.usedLooseIndices, 'preview-add');
-          el.poolPreviewNote.textContent = `🏠 Preview: ${hcLbl} + highlighted → ${rankLabel(m.gharValue)} Ghar`;
+          const usedSet = new Set(m.usedLooseIndices || []);
+          const usedCards = [];
+          simLoose = simLoose.filter((c, i) => {
+            if (usedSet.has(i)) { usedCards.push({ ...c, _isPreviewMovedCard: true }); return false; }
+            return true;
+          });
+          const newG = {
+            id: -1,
+            value: m.gharValue,
+            cards: [...usedCards, hc],
+            ownerTeam: 'A',
+            isPakka: false,
+            hasShamil: false,
+            confirmedFull: false,
+            _isPreviewMoved: true,
+            _isPreviewNew: true,
+          };
+          newG.isPakka = isGharPakka(newG);
+          simGhars.push(newG);
+          renderPoolCards(simGhars, simLoose, rs.poolOpen, null);
+          el.poolPreviewNote.textContent = `🏠 Preview: cards displaced into new ${rankLabel(m.gharValue)} Ghar`;
         } else if (m.type === 'add_to_ghar') {
-          markLoose(m.usedLooseIndices, 'preview-add');
-          if (m.targetGharId) {
-            markGhar(m.gharId, 'preview-break');
-            markGhar(m.targetGharId, 'preview-add');
-            el.poolPreviewNote.textContent = `🔨 Preview: ${hcLbl} breaks red Ghar → merges into green ${rankLabel(m.newTargetValue)} Ghar`;
-          } else {
-            markGhar(m.gharId, m.mode === 'upgrade' ? 'preview-break' : 'preview-add');
-            el.poolPreviewNote.textContent = `➕ Preview: ${hcLbl} (${m.mode}) → highlighted ${rankLabel(m.newTargetValue)} Ghar`;
+          const usedSet = new Set(m.usedLooseIndices || []);
+          const usedCards = [];
+          simLoose = simLoose.filter((c, i) => {
+            if (usedSet.has(i)) { usedCards.push({ ...c, _isPreviewMovedCard: true }); return false; }
+            return true;
+          });
+          const srcG = simGhars.find((g) => g.id === m.gharId);
+          if (m.targetGharId && srcG) {
+            const dstG = simGhars.find((g) => g.id === m.targetGharId);
+            if (dstG) {
+              dstG.cards.push(...srcG.cards.map((c) => ({ ...c, _isPreviewMovedCard: true })), ...usedCards, hc);
+              dstG._isPreviewMoved = true;
+              dstG.isPakka = isGharPakka(dstG);
+            }
+            const remGhars = simGhars.filter((g) => g.id !== m.gharId);
+            renderPoolCards(remGhars, simLoose, rs.poolOpen, null);
+            el.poolPreviewNote.textContent = `🔨 Preview: ${rankLabel(srcG.value)} Ghar moved into ${rankLabel(m.newTargetValue)} Ghar`;
+          } else if (srcG) {
+            srcG.cards.push(...usedCards, hc);
+            if (m.mode === 'shamil') srcG.hasShamil = true;
+            if (m.mode === 'upgrade') {
+              srcG.value = m.newTargetValue;
+              srcG.ownerTeam = 'A';
+            }
+            srcG._isPreviewMoved = true;
+            srcG.isPakka = isGharPakka(srcG);
+            renderPoolCards(simGhars, simLoose, rs.poolOpen, null);
+            el.poolPreviewNote.textContent = `➕ Preview: moved into ${rankLabel(m.newTargetValue)} Ghar`;
           }
         } else {
-          el.poolContents.classList.add('preview-throw');
-          el.poolPreviewNote.textContent = `↗ Preview: ${hcLbl} stays loose in pool`;
+          simLoose.push(hc);
+          renderPoolCards(simGhars, simLoose, rs.poolOpen, null);
+          el.poolPreviewNote.textContent = `↗ Preview: ${hcLbl} placed into pool`;
         }
         el.poolPreviewNote.classList.remove('hidden');
       }
@@ -2060,45 +2195,6 @@
 
         // Pool rendering (Ghar shows only last 4 cards stacked vertically; older cards buried underneath)
         clearPoolPreview();
-        el.poolContents.innerHTML = '';
-        for (const g of rs.ghars) {
-          const pakka = isGharPakka(g);
-          const rankCountInG = g.cards.filter((c) => c.value === g.value).length;
-          const isVisiblyFull = Boolean(g.confirmedFull || rankCountInG >= 3);
-          const gBox = document.createElement('div');
-          gBox.className = `ghar-box ${g.ownerTeam === 'A' ? 'team-a-border' : 'team-b-border'}`;
-          gBox.dataset.gharId = String(g.id);
-          const lbl = document.createElement('div');
-          lbl.className = 'ghar-label';
-          lbl.textContent = `🏠 ${rankLabel(g.value)} Ghar • Team ${g.ownerTeam} • ${
-            pakka ? (isVisiblyFull ? 'FULL (CONFIRMED)' : (g.hasShamil ? 'SHAMIL' : 'PAKKA')) : 'KACHA'
-          }`;
-          const row = document.createElement('div');
-          row.className = 'ghar-cards-row';
-          if (g.cards.length > 4) {
-            const buried = document.createElement('div');
-            buried.className = 'ghar-buried-cap';
-            buried.title = 'Older cards hidden underneath';
-            row.appendChild(buried);
-          }
-          const visibleCards = g.cards.slice(-4);
-          for (const c of visibleCards) row.appendChild(renderCardEl(c, false));
-          gBox.append(lbl, row);
-          el.poolContents.appendChild(gBox);
-        }
-
-        if (rs.poolLoose.length > 0) {
-          const looseRow = document.createElement('div');
-          looseRow.className = 'loose-row';
-          rs.poolLoose.forEach((c, looseIdx) => {
-            const cEl = renderCardEl(c, !rs.poolOpen);
-            cEl.dataset.looseIdx = String(looseIdx);
-            looseRow.appendChild(cEl);
-          });
-          el.poolContents.appendChild(looseRow);
-        } else if (rs.ghars.length === 0) {
-          el.poolContents.innerHTML = '<span style="color:var(--text-muted); font-size:0.82rem;">Table is empty</span>';
-        }
 
         // Human Hand (always sorted ascending with same rank adjacent, circular fanned)
         el.humanHand.innerHTML = '';
@@ -2218,19 +2314,26 @@
         return `↗ Throw ${m.handCard.rank}${m.handCard.symbol}`;
       }
 
+      el.humanActions.addEventListener('pointerleave', () => {
+        if (!dragState) clearPoolPreview();
+      });
+
+      el.poolZone.addEventListener('click', (e) => {
+        if (e.target.closest('.drop-option') || e.target.closest('.deal-mode-btn')) return;
+        if (match.selectedHandIdx !== null) {
+          match.selectedHandIdx = null;
+          clearPoolPreview();
+          renderTable();
+        }
+      });
+
       function renderHumanActions(myTurn) {
         el.humanActions.innerHTML = '';
-        if (!myTurn) {
-          el.humanActions.innerHTML = match.awaitingHumanDeal
-            ? '<span style="font-size:0.74rem; color:var(--gold);">You are Card Devider — pick deal style!</span>'
-            : '';
+        if (!myTurn || match.selectedHandIdx === null || match.selectedHandIdx >= match.rs.hands[0].length) {
+          el.humanActions.classList.add('hidden');
           return;
         }
-        if (match.selectedHandIdx === null || match.selectedHandIdx >= match.rs.hands[0].length) {
-          el.humanActions.innerHTML =
-            '<span style="font-size:0.74rem; color:var(--gold);">Hold & drag any card onto an option (or tap card)!</span>';
-          return;
-        }
+        el.humanActions.classList.remove('hidden');
         const legal = getLegalMoves(match.rs, 0).filter((m) => m.handIndex === match.selectedHandIdx);
         if (legal.length === 0) {
           el.humanActions.innerHTML =
@@ -2244,7 +2347,6 @@
           btn.textContent = describeMove(m);
           btn._moveObj = m;
           btn.addEventListener('pointerenter', () => previewMoveOnPool(m));
-          btn.addEventListener('pointerleave', clearPoolPreview);
           btn.addEventListener('click', () => executeHumanMove(m));
           el.humanActions.appendChild(btn);
         }
