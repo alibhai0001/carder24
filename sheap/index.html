@@ -1152,38 +1152,26 @@
 
           for (const g of ghars) {
             if (hc.value === g.value && countByValue[g.value] >= 2) {
-              if (g.ownerTeam === team) {
-                moves.push({
-                  type: 'add_to_ghar',
-                  handIndex: hi,
-                  handCard: hc,
-                  gharId: g.id,
-                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                  mode: 'upar',
-                  newTargetValue: g.value,
-                });
-                moves.push({
-                  type: 'add_to_ghar',
-                  handIndex: hi,
-                  handCard: hc,
-                  gharId: g.id,
-                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                  mode: 'shamil',
-                  newTargetValue: g.value,
-                });
-              } else {
-                moves.push({
-                  type: 'add_to_ghar',
-                  handIndex: hi,
-                  handCard: hc,
-                  gharId: g.id,
-                  usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
-                  mode: 'upar',
-                  newTargetValue: g.value,
-                });
-              }
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                mode: 'upar',
+                newTargetValue: g.value,
+              });
+              moves.push({
+                type: 'add_to_ghar',
+                handIndex: hi,
+                handCard: hc,
+                gharId: g.id,
+                usedLooseIndices: absorbMatchingLoose(loose, [], g.value, ps),
+                mode: 'shamil',
+                newTargetValue: g.value,
+              });
             }
-            if (hc.value < g.value && g.ownerTeam === team) {
+            if (hc.value < g.value && (g.ownerTeam === team || countByValue[g.value] >= 2)) {
               const needed = g.value - hc.value;
               const subsets = findSubsetsSummingTo(loose, needed);
               const seen = new Set();
@@ -1192,15 +1180,17 @@
                 if (seen.has(mask)) continue;
                 seen.add(mask);
                 const fullLoose = absorbMatchingLoose(loose, sub, g.value, ps);
-                moves.push({
-                  type: 'add_to_ghar',
-                  handIndex: hi,
-                  handCard: hc,
-                  gharId: g.id,
-                  usedLooseIndices: fullLoose,
-                  mode: 'toda',
-                  newTargetValue: g.value,
-                });
+                if (g.ownerTeam === team) {
+                  moves.push({
+                    type: 'add_to_ghar',
+                    handIndex: hi,
+                    handCard: hc,
+                    gharId: g.id,
+                    usedLooseIndices: fullLoose,
+                    mode: 'toda',
+                    newTargetValue: g.value,
+                  });
+                }
                 if (countByValue[g.value] >= 2) {
                   moves.push({
                     type: 'add_to_ghar',
@@ -1386,11 +1376,13 @@
             ghar.uparSeats = [];
             ghar.confirmedFull = false;
           }
+          const ownerShamil = ghar.shamilSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
+          const ownerUpar = ghar.uparSeats.filter((s) => teamOf(s) === ghar.ownerTeam);
           const teamSignaledBoth =
-            ghar.shamilSeats.length > 0 &&
-            (ghar.uparSeats.some((s) => s !== ghar.shamilSeats[0]) ||
-              ghar.cards.filter((c) => c.value === ghar.value).length >= 2);
-          if (ghar.hasShamil && ghar.uparSeats.length > 0 && teamSignaledBoth) {
+            ownerShamil.length > 0 &&
+            (ownerUpar.some((s) => s !== ownerShamil[0]) ||
+              (ownerUpar.length > 0 && ghar.cards.filter((c) => c.value === ghar.value).length >= 2));
+          if (ghar.hasShamil && ownerUpar.length > 0 && teamSignaledBoth) {
             ghar.confirmedFull = true;
           }
           ghar.isPakka = isGharPakka(ghar);
@@ -1497,8 +1489,8 @@
               const g = ghars.find((x) => x.id === gid);
               if (g) capPts += sumPoints(g.cards, ps);
             }
-            if (m.isSheap) score += 380 + capPts * 4;
-            else score += capPts * 6 + m.capturedLooseIndices.length * 2;
+            if (m.isSheap) score += 380 + capPts * 5;
+            else score += capPts * 9 + m.capturedLooseIndices.length * 2;
             if (sookiRisk && capPts >= 4) score += 120 + capPts * 4;
 
             const capLooseSet = new Set(m.capturedLooseIndices);
@@ -1518,19 +1510,21 @@
               }
             }
             if (hcPts > 0 && (!leavesSheapTarget || m.isSheap || sookiRisk)) {
-              score += hcPts * 3 + (isSpecialTen(hc, ps) ? 35 : 0);
+              score += hcPts * 4 + (isSpecialTen(hc, ps) ? 40 : 0);
             }
             for (const gid of m.capturedGharIds) {
               const g = ghars.find((x) => x.id === gid);
               if (!g) continue;
               const gp = sumPoints(g.cards, ps);
+              const outsideGhar = unseenCopiesOf(g.value);
+              const isGharKnownFull = (g.confirmedFull && g.ownerTeam === team) || outsideGhar === 0;
               if (g.ownerTeam === team) {
-                if (hcPts === 0 && isPointCardStillOut(g.value) && handLen > 1 && !m.isSheap) {
+                if (!isGharKnownFull && !leavesSheapTarget && (gp >= 6 || (hc.suit === ps && handLen <= 7))) {
+                  score += 85 + gp * 3;
+                } else if (hcPts === 0 && isPointCardStillOut(g.value) && gp < 6 && handLen > 1 && !m.isSheap) {
                   score -= 150;
-                } else if (hc.suit === ps && !g.confirmedFull && !g.hasShamil && handLen <= 6 && (!leavesSheapTarget || sookiRisk)) {
-                  score += 70;
                 } else if (!m.isSheap && handLen > 2 && !(sookiRisk && gp >= 6)) {
-                  score -= g.confirmedFull ? 110 : 85;
+                  score -= isGharKnownFull ? 120 : 75;
                 }
               } else {
                 if (m.isSheap || !leavesSheapTarget) {
@@ -1548,16 +1542,18 @@
             const usedSet = new Set(m.usedLooseIndices);
             const remLoose = loose.filter((_, idx) => !usedSet.has(idx));
             const outsideTarget = unseenCopiesOf(m.gharValue);
-            score += 56 + poolPts * 5 + m.usedLooseIndices.length * 4;
             if (outsideTarget === 0) {
-              score += 55 + hcPts * 5;
-            } else if (outsideTarget === 1 && (countByValue[m.gharValue] >= 2 || handLen <= 5)) {
-              score += 32 + hcPts * 3;
-            } else if (hcPts > 0 && countByValue[m.gharValue] < 3) {
-              score -= hcPts * 2;
+              score += 65 + poolPts * 6 + hcPts * 5 + m.usedLooseIndices.length * 4;
+            } else {
+              score += 46 + m.usedLooseIndices.length * 4 - poolPts * 7;
+              if (outsideTarget === 1 && poolPts < 4 && (countByValue[m.gharValue] >= 2 || handLen <= 5)) {
+                score += 28 + hcPts * 2;
+              } else if (hcPts > 0 && countByValue[m.gharValue] < 3) {
+                score -= hcPts * 4;
+              }
             }
             if (isStrandedPoint) score += 75 + hcPts * 5;
-            if (m.isUpar) score += 28;
+            if (m.isUpar) score += outsideTarget === 0 || poolPts < 4 ? 26 : -20;
             if (remLoose.length === 0 && ghars.length === 0 && !isLastTurn(rs)) {
               if (outsideTarget > 0) {
                 const emergencyPool = sookiRisk && poolPts >= 10;
@@ -1568,16 +1564,25 @@
             let loosePts = 0;
             for (const li of m.usedLooseIndices) loosePts += getCardPoints(loose[li], ps);
             const g = ghars.find((x) => x.id === m.gharId);
-            const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || g.hasShamil));
             const outsideGhar = g ? unseenCopiesOf(g.value) : 2;
+            const gIsFullSafe = Boolean(g && g.ownerTeam === team && (g.confirmedFull || outsideGhar === 0));
+            const otherCountAfter = (ghars.length - 1) + (loose.length - m.usedLooseIndices.length);
+            const hasPartnerSheapShield =
+              Boolean(g && g.ownerTeam === team) &&
+              otherCountAfter === 1 &&
+              ghars.some((o) => o.id !== g.id && o.ownerTeam === team);
             if (m.mode === 'shamil') {
-              score += 105 + (hcPts === 0 ? 35 : -20) + loosePts * 5;
+              if (g && g.ownerTeam === team) {
+                score += 105 + (hcPts === 0 ? 35 : -25) + (outsideGhar === 0 ? loosePts * 6 : -loosePts * 4);
+              } else {
+                score += 52 + (hcPts === 0 ? 20 : -30) - (outsideGhar > 0 ? loosePts * 4 : 0);
+              }
             } else if (m.mode === 'upar') {
               if (hc.suit === ps) {
                 score -= 110;
               } else {
                 score += 88 + (hcPts === 0 ? 25 : 0);
-                if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.length > 0 && !g.confirmedFull) {
+                if (g && g.ownerTeam === team && g.shamilSeats && g.shamilSeats.some((s) => teamOf(s) === team) && !g.confirmedFull) {
                   score += 55;
                 }
                 if (g && g.ownerTeam === team && isPointCardStillOut(g.value)) {
@@ -1585,12 +1590,16 @@
                 }
               }
             } else if (m.mode === 'toda') {
-              let ptsBonus = -hcPts * 3;
-              if (gIsFullSafe || outsideGhar === 0) ptsBonus = hcPts * 6;
-              else if ((outsideGhar === 1 && handLen <= 6) || (hcPts > 0 && handLen <= 4)) ptsBonus = hcPts * 3;
-              score += 62 + loosePts * 5 + ptsBonus;
-              if (isStrandedPoint) score += 75 + hcPts * 5;
-              if (g && (g.confirmedFull || isGharPakka(g))) score += 32;
+              if (gIsFullSafe) {
+                score += 75 + (hcPts + loosePts) * 7;
+              } else if (hasPartnerSheapShield) {
+                score += 55 + loosePts * 5 + hcPts * 2;
+              } else {
+                score += 30 - hcPts * 12 - loosePts * 5;
+              }
+              if (isStrandedPoint && (gIsFullSafe || hasPartnerSheapShield || handLen <= 2)) {
+                score += 75 + hcPts * 5;
+              }
             } else {
               score += 72 + loosePts * 4 + (g && g.ownerTeam !== team ? 25 : 0) - hcPts * 2;
               if (isStrandedPoint) score += 65 + hcPts * 4;
@@ -1988,10 +1997,13 @@
             : `🏠 Build ${rankLabel(m.gharValue)} Ghar (+ ${looseLabels(m.usedLooseIndices)})`;
         }
         if (m.type === 'add_to_ghar') {
-          if (m.mode === 'shamil') return `🤝 Shamil Full ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
+          const gObj = rs.ghars.find((x) => x.id === m.gharId);
+          if (m.mode === 'shamil') {
+            const whoGhar = gObj && gObj.ownerTeam !== teamOf(0) ? 'Opp' : 'Full';
+            return `🤝 Shamil ${whoGhar} ${rankLabel(m.newTargetValue)} Ghar${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
+          }
           if (m.mode === 'upar') return `⬆ Upar (Pakka ${rankLabel(m.newTargetValue)})`;
           if (m.mode === 'upgrade') return `🔨 Break → ${rankLabel(m.newTargetValue)} (${m.newTargetValue})${m.usedLooseIndices.length ? ` (+ ${looseLabels(m.usedLooseIndices)})` : ''}`;
-          const gObj = rs.ghars.find((x) => x.id === m.gharId);
           const actionLabel = gObj && gObj.ownerTeam === teamOf(0) ? 'Chadha' : 'Toda';
           return `➕ ${actionLabel} in ${rankLabel(m.newTargetValue)} Ghar (${m.usedLooseIndices.length ? looseLabels(m.usedLooseIndices) : 'direct'})`;
         }

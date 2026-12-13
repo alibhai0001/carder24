@@ -672,6 +672,127 @@ function runTests() {
     );
   }
 
+  // 4p. User exact bug report: pool=[Q♠(12), 7♥, 9♦, 6♣], Partner has [Q♥, Q♣, 5♥] & 1 Q is outside -> MUST collect Q♠ directly, NOT build exposed Q Ghar!
+  const directCollectVsBuildState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('3-clubs'), pick('4-diamonds')],
+      1: [pick('2-spades')],
+      2: [pick('Q-hearts'), pick('Q-clubs'), pick('5-hearts')],
+      3: [pick('Q-diamonds'), pick('6-diamonds')],
+    },
+    poolLoose: [pick('Q-spades'), pick('7-hearts'), pick('9-diamonds'), pick('6-clubs')],
+    poolOpen: true,
+    ghars: [],
+    bidValue: 9,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 2,
+    nextGharId: 1,
+    roundOver: false,
+  };
+  const p2Choice = chooseAIMove(directCollectVsBuildState, 2);
+  assert.equal(p2Choice.type, 'capture', 'Must collect 12-pt Q♠ directly instead of locking it inside non-full Q Ghar');
+  assert.equal(p2Choice.handCard.rank, 'Q');
+
+  // 4q. Opponent Ghar Shamil allowed when holding 2+ copies, and Opponent Shamil does NOT mark Owner Ghar as confirmedFull
+  const oppShamilState = {
+    dealer: 0,
+    bidder: 1,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('K-hearts'), pick('K-diamonds'), pick('4-clubs')],
+      1: [pick('K-spades')],
+      2: [pick('2-hearts')],
+      3: [pick('3-diamonds')],
+    },
+    poolLoose: [pick('5-clubs')],
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('9-clubs'), pick('4-hearts'), pick('K-clubs')],
+        ownerTeam: 'B', // Opponent Team B Ghar!
+        isPakka: true,
+        hasShamil: false,
+        shamilSeats: [],
+        uparSeats: [],
+        confirmedFull: false,
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const oppMoves = getLegalMoves(oppShamilState, 0);
+  const oppShamilMove = oppMoves.find((m) => m.type === 'add_to_ghar' && m.mode === 'shamil' && m.gharId === 1);
+  assert.ok(oppShamilMove, 'Player holding 2+ copies must be able to Shamil into Opponent Ghar');
+  assert.ok(oppMoves.some((m) => m.type === 'capture' && m.capturedGharIds.includes(1)), 'Can also collect Opponent Ghar');
+
+  // 4r. Non-full Team Ghar without Sheap shield must NOT be fed Number-Suit cards via Chadha; Full Ghar SHOULD accept Number-Suit cards!
+  const nonFullChadhaState = {
+    dealer: 1,
+    bidder: 2,
+    pointSuit: 'spades',
+    deck: [],
+    hands: {
+      0: [pick('8-spades'), pick('3-hearts'), pick('9-clubs')],
+      1: [pick('K-spades')],
+      2: [pick('2-hearts')],
+      3: [pick('6-diamonds')],
+    },
+    poolLoose: [pick('5-hearts'), pick('4-diamonds'), pick('7-clubs')], // 3+ items -> opponent steals K Ghar Sheap-free!
+    poolOpen: true,
+    ghars: [
+      {
+        id: 1,
+        value: 13,
+        cards: [pick('K-hearts'), pick('K-clubs')],
+        ownerTeam: 'A',
+        isPakka: true,
+        hasShamil: false,
+        shamilSeats: [],
+        uparSeats: [],
+        confirmedFull: false, // NON-FULL (K♠ & K♦ still out!)
+      },
+    ],
+    bidValue: 13,
+    openingMoveDone: true,
+    captured: { A: [], B: [] },
+    sheaps: { A: 0, B: 0 },
+    lastCaptureTeam: null,
+    turn: 0,
+    nextGharId: 2,
+    roundOver: false,
+  };
+  const nonFullMove = chooseAIMove(nonFullChadhaState, 0);
+  assert.notEqual(
+    nonFullMove.type === 'add_to_ghar' && nonFullMove.mode === 'toda' && nonFullMove.handCard.id === '8-spades',
+    true,
+    'Must NOT feed 8-pt 8♠ into unprotected non-full Team Ghar!'
+  );
+
+  // Confirm same Ghar IS now confirmed Full -> AI happily Chadha's 8♠ into it (unless better Sheap/capture)
+  nonFullChadhaState.ghars[0].confirmedFull = true;
+  nonFullChadhaState.ghars[0].cards.push(pick('K-diamonds'));
+  nonFullChadhaState.hands[1] = [pick('2-clubs')];
+  nonFullChadhaState.captured.B = [pick('K-spades')]; // 0 K outside now!
+  const fullMove = chooseAIMove(nonFullChadhaState, 0);
+  assert.equal(fullMove.type, 'add_to_ghar', 'Must happily Chadha 8♠ into Confirmed Full Team Ghar!');
+  assert.equal(fullMove.handCard.id, '8-spades');
+
   // 5. Simulate 50 complete 4-AI rounds end-to-end
   let totalSheapsObserved = 0;
   for (let game = 0; game < 50; game++) {
